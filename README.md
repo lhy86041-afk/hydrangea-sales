@@ -1,1 +1,69 @@
-# hydrangea-sales
+# 绣球花材 · 销售星系
+
+一个纯静态的「销售统计截图 → 数据总账」网页。手机上打开，把各账号的「销售统计」截图传进去，页面自动识别每一行的**颜色 + 等级 + 数量**，按账号、按颜色、按等级汇总成一份总账，用来判断库存花材够不够。
+
+无需服务器、无需登录、数据不上传：识别在你的浏览器里完成，结果只存在本机浏览器缓存。
+
+## 页面结构
+
+```
+index.html            封面页：星空/星云/星座粒子动效 + 标题 + 「进入数据总览」按钮
+board.html            数据页：上传截图 → 识别 → 汇总看板
+assets/css/base.css   全局变量与通用样式
+assets/css/landing.css 封面样式
+assets/css/board.css  数据页样式
+assets/js/cosmos.js   封面粒子/星座/流星动效（可关，自动降级）
+assets/js/parse.js    颜色/等级词表与汇总计算
+assets/js/ocr.js      截图识别流程（裁列 → 检测 → 逐行读数）
+assets/js/demo-data.js 示例数据
+assets/js/board.js    数据页交互与渲染
+assets/vendor/ocr/    识别引擎与模型（PP-OCRv4，约 35MB，仅首次加载）
+```
+
+## 怎么用
+
+1. 打开 `board.html`（首页点按钮进入）。
+2. 依次选择 4 个账号的销售统计截图；槽位里的账号名可以改名。
+3. 点「开始识别」。首次会下载约 35MB 的识别引擎，慢一次，之后走浏览器缓存。
+4. 识别完看三块：
+   - **总销量 / 品种 / 账号 / 最高单品** 四个关键数字；
+   - **颜色小计**、**颜色 × 等级** 矩阵（判断哪个颜色缺货最明显）；
+   - **销售总览** 总榜：每个「颜色 + 等级」在四个账号里各卖多少、合计多少。
+5. 个别数字识别不准时，表格里那一格会**标黄**，点进去改成正确数字，总额和图表立即重算。
+6. 「导出 CSV」可下载明细 + 汇总，方便发微信或进 Excel。
+
+## 本地预览
+
+识别引擎通过 `fetch` 加载 wasm 和模型，用 `file://` 直接双击打开会被浏览器跨域拦住，需要起一个本地静态服务器：
+
+```bash
+python -m http.server 8765
+# 然后访问 http://127.0.0.1:8765/index.html
+```
+
+## 部署到 GitHub Pages
+
+仓库根目录就是站点根目录，`index.html` 已就位，`.nojekyll` 已添加（避免 Jekyll 处理静态路径）。
+
+```bash
+git init
+git add .
+git commit -m "绣球花材销售看板"
+git branch -M main
+git remote add origin https://github.com/<用户名>/<仓库名>.git
+git push -u origin main
+```
+
+推送后在仓库 **Settings → Pages** 里把 Source 设为 `Deploy from a branch` / `main` / `/ (root)`，等 1 分钟左右，访问：
+
+```
+https://<用户名>.github.io/<仓库名>/
+```
+
+手机浏览器（Safari / Chrome / 微信内置浏览器 / 夸克等）都可直接打开，建议「添加到主屏幕」当小组件用。
+
+## 想改的地方
+
+- **封面文案**：`index.html` 里的 `hero__eyebrow`、`hero__title`、`hero__sub`、按钮文字 `cta__label`。
+- **封面背景**：`assets/css/landing.css` 顶部的 `.nebula--a/b/c` 渐变色，或把 `index.html` 的 `<canvas id="cosmos">` 换成一张图片。
+- **颜色词表**：`assets/js/parse.js` 里的 `COLORS`，新增花材颜色时在这里加词，识别与汇总都会跟着认。

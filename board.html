@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>销售总览 · 绣球花材</title>
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/board.css">
+</head>
+<body class="board">
+  <div class="bg" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="topbar__back" href="index.html" aria-label="返回封面">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </a>
+    <h1 class="topbar__title">销售总览</h1>
+    <button class="topbar__action" id="btnReset" type="button">清空</button>
+  </header>
+
+  <main class="wrap">
+
+    <!-- ============ 上传区 ============ -->
+    <section class="card" id="uploadCard">
+      <div class="card__head">
+        <h2>上传销售截图</h2>
+        <span class="badge">最多 4 个账号</span>
+      </div>
+      <p class="muted">每个账号点一下框选「销售统计」截图，识别完成后可逐项修改数字。</p>
+
+      <div class="slots" id="slots"></div>
+
+      <div class="row-actions">
+        <button class="btn btn--primary" id="btnRun" type="button">开始识别并汇总</button>
+        <button class="btn" id="btnDemo" type="button">载入示例数据</button>
+        <button class="btn" id="btnExport" type="button" hidden>导出 CSV</button>
+      </div>
+
+      <div class="progress" id="progress" hidden>
+        <div class="progress__bar"><i id="progressFill"></i></div>
+        <p class="progress__text" id="progressText">准备中…</p>
+      </div>
+
+      <p class="notice" id="notice" hidden></p>
+    </section>
+
+    <!-- ============ 结果区 ============ -->
+    <section id="report" hidden>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2>等级分布</h2>
+          <span class="badge" id="gradeTotalBadge">合计 0 扎</span>
+        </div>
+        <div class="bars" id="gradeBars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2>颜色小计</h2>
+          <span class="badge" id="colorTotalBadge">合计 0 扎</span>
+        </div>
+        <div class="bars" id="colorBars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2>颜色 × 等级</h2>
+          <span class="badge">单位：扎</span>
+        </div>
+        <div class="table-scroll">
+          <table class="matrix" id="matrixTable"></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2>总榜</h2>
+          <div class="seg" id="sortSeg" role="group" aria-label="排序方式">
+            <button type="button" class="seg__btn is-on" data-sort="qty">按销量</button>
+            <button type="button" class="seg__btn" data-sort="grade">按等级</button>
+            <button type="button" class="seg__btn" data-sort="color">按颜色</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="total-table" id="totalTable"></table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h2>分账号明细</h2>
+          <span class="badge">可修改</span>
+        </div>
+        <div class="tabs" id="tabs"></div>
+        <div class="table-scroll">
+          <table class="account-table" id="accountTable"></table>
+        </div>
+        <div class="row-actions row-actions--tight">
+          <button class="btn btn--sm" id="btnAddRow" type="button">＋ 添加一行</button>
+          <span class="muted small">改完数字会自动重算总额</span>
+        </div>
+      </div>
+
+      <p class="foot-note">数据只保存在这台设备的浏览器里，不会上传到任何服务器。</p>
+    </section>
+  </main>
+
+  <script src="assets/js/parse.js"></script>
+  <script src="assets/js/demo-data.js"></script>
+  <script src="assets/js/ocr.js"></script>
+  <script src="assets/js/board.js"></script>
+</body>
+</html>

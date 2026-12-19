@@ -1,0 +1,227 @@
+/* ============================================================
+   parse.js — 销售统计截图文本解析 & 汇总
+   暴露 window.SaleParse
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  var COLORS = [
+    '海蓝色', '浅蓝色', '深蓝色', '天蓝色', '蓝色',
+    '海蓝紫', '海粉紫', '浅紫色', '深紫色', '紫色',
+    '浅粉色', '深粉色', '天粉色', '粉色',
+    '白色', '红色', '香槟色', '咖啡色', '复古色', '混色'
+  ];
+
+  var GRADE_RE = /([ABC])\s*[级級汲极]\s*[^\d]{0,4}?(\d{1,4})/;
+
+  function toHalfWidth(s) {
+    return s
+      .replace(/[\uFF21-\uFF3A]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[\uFF41-\uFF5A]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[\uFF10-\uFF19]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[\u3000]/g, ' ');
+  }
+
+  function stripNoise(s) {
+    return toHalfWidth(s)
+      .replace(/[|｜]/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/(\d)\s+(?=\d)/g, '$1')
+      .trim();
+  }
+
+  /* 颜色归一：去掉“绣球”“·”等前缀，再向已知色名靠拢 */
+  function resolveColor(raw) {
+    var s = (raw || '')
+      .replace(/[·•・.。,，、:：_\-—+\s]/g, '')
+      .replace(/^绣?球?/, '')
+      .trim();
+
+    if (!s) return '';
+    if (COLORS.indexOf(s) > -1) return s;
+
+    // 包含关系：截取已知色名
+    var best = '';
+    for (var i = 0; i < COLORS.length; i++) {
+      var c = COLORS[i];
+      if (s.indexOf(c) > -1 && c.length > best.length) best = c;
+    }
+    if (best) return best;
+
+    // 后缀匹配（如“球海蓝色” -> “海蓝色”）
+    for (var j = 0; j < COLORS.length; j++) {
+      var c2 = COLORS[j];
+      if (s.length >= c2.length && s.slice(-c2.length) === c2) return c2;
+      if (s.length >= c2.length && s.slice(0, c2.length) === c2) return c2;
+    }
+
+    return s.slice(-4);
+  }
+
+  /* 解析一行：返回 {color, grade, qty} 或 {color, grade, qty:null} */
+  function parseLine(line) {
+    var s = stripNoise(line);
+    if (!s) return null;
+    if (/没有更多|销售数量|品种|搜索/.test(s)) return null;
+
+    var m = s.match(GRADE_RE);
+    if (!m) {
+      // 行内只有等级没有数量
+      var g = s.match(/([\u4e00-\u9fa5·•・.\s]{1,8}?)([ABC])\s*[级級汲极]/);
+      if (g) {
+        var colorOnly = resolveColor(g[1]);
+        if (colorOnly) return { color: colorOnly, grade: g[2], qty: null };
+      }
+      return null;
+    }
+
+    var color = resolveColor(s.slice(0, m.index));
+    var qty = parseInt(m[2], 10);
+    if (isNaN(qty) || qty < 0 || qty > 99999) return null;
+    if (!color) return null;
+    return { color: color, grade: m[1], qty: qty };
+  }
+
+  /* 纯文本解析（兜底） */
+  function parseText(text) {
+    var rows = [];
+    var lines = String(text || '').split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var r = parseLine(lines[i]);
+      if (r && r.qty != null) rows.push(r);
+    }
+    if (rows.length) return rows;
+
+    // 整段正则兜底（多行混成一行时）
+    var flat = stripNoise(String(text || '').replace(/\r?\n/g, ' '));
+    var re = /([\u4e00-\u9fa5]{1,6})\s*([ABC])\s*[级級汲极]\s*[^\d]{0,4}?(\d{1,4})/g;
+    var m;
+    while ((m = re.exec(flat)) !== null) {
+      var color = resolveColor(m[1]);
+      var qty = parseInt(m[3], 10);
+      if (color && !isNaN(qty)) rows.push({ color: color, grade: m[2], qty: qty });
+    }
+    return rows;
+  }
+
+  /* 带坐标的行解析：标签与数量被拆成两列时按同一水平带配对 */
+  function parseBlocks(lines) {
+    if (!lines || !lines.length) return [];
+
+    var rows = [];
+    var pending = [];
+
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      var r = parseLine(ln.text);
+      if (!r) continue;
+      if (r.qty != null) {
+        rows.push(r);
+      } else {
+        pending.push({ row: r, bbox: ln.bbox });
+      }
+    }
+
+    if (!pending.length) return rows;
+
+    var used = {};
+    for (var p = 0; p < pending.length; p++) {
+      var pg = pending[p];
+      var bb = pg.bbox;
+      if (!bb) continue;
+      var cy = (bb.y0 + bb.y1) / 2;
+      var h = Math.max(bb.y1 - bb.y0, 1);
+      var bestIdx = -1, bestDy = Infinity;
+
+      for (var k = 0; k < lines.length; k++) {
+        if (used[k]) continue;
+        var cand = lines[k];
+        var txt = stripNoise(cand.text);
+        if (!/^\d{1,4}$/.test(txt.replace(/\s/g, ''))) continue;
+        var cb = cand.bbox;
+        if (!cb) continue;
+        var ccy = (cb.y0 + cb.y1) / 2;
+        var dy = Math.abs(ccy - cy);
+        if (dy > h * 0.75) continue;
+        if (cb.x0 < bb.x1 - 6) continue;
+        if (dy < bestDy) { bestDy = dy; bestIdx = k; }
+      }
+
+      if (bestIdx > -1) {
+        used[bestIdx] = true;
+        rows.push({
+          color: pg.row.color,
+          grade: pg.row.grade,
+          qty: parseInt(stripNoise(lines[bestIdx].text).replace(/\s/g, ''), 10)
+        });
+      }
+    }
+    return rows;
+  }
+
+  /* 汇总 */
+  function aggregate(accounts) {
+    var colorMap = {};
+    var gradeMap = {};
+    var keyMap = {};
+    var total = 0;
+    var activeAccounts = 0;
+
+    accounts.forEach(function (acc) {
+      var rows = (acc.rows || []).filter(function (r) {
+        return r && r.color && r.qty != null && r.qty > 0;
+      });
+      if (!rows.length) return;
+      activeAccounts++;
+
+      var accSum = 0;
+      rows.forEach(function (r) {
+        var qty = Number(r.qty) || 0;
+        accSum += qty;
+        total += qty;
+
+        colorMap[r.color] = (colorMap[r.color] || 0) + qty;
+        gradeMap[r.grade] = (gradeMap[r.grade] || 0) + qty;
+
+        var key = r.color + '|' + r.grade;
+        if (!keyMap[key]) {
+          keyMap[key] = { color: r.color, grade: r.grade, qty: 0, per: {} };
+        }
+        keyMap[key].qty += qty;
+        keyMap[key].per[acc.id] = (keyMap[key].per[acc.id] || 0) + qty;
+      });
+      acc.sum = accSum;
+      acc.count = rows.length;
+    });
+
+    var items = Object.keys(keyMap).map(function (k) { return keyMap[k]; });
+    items.sort(function (a, b) { return b.qty - a.qty; });
+
+    var colors = Object.keys(colorMap).map(function (c) {
+      return { color: c, qty: colorMap[c] };
+    }).sort(function (a, b) { return b.qty - a.qty; });
+
+    var grades = ['A', 'B', 'C'].map(function (g) {
+      return { grade: g, qty: gradeMap[g] || 0 };
+    });
+
+    return {
+      total: total,
+      activeAccounts: activeAccounts,
+      items: items,
+      colors: colors,
+      grades: grades,
+      kinds: items.length,
+      top: items.length ? items[0] : null
+    };
+  }
+
+  global.SaleParse = {
+    COLORS: COLORS,
+    parseText: parseText,
+    parseBlocks: parseBlocks,
+    parseLine: parseLine,
+    aggregate: aggregate,
+    resolveColor: resolveColor
+  };
+})(window);
