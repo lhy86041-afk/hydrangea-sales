@@ -7,18 +7,28 @@
 ## 页面结构
 
 ```
-index.html            封面页：花艺静物背景 + 花瓣光斑 + 落英粒子 + 标题 + 「查看销售总览」按钮
+index.html            封面页：左文右花（日间浅色花艺 / 夜间夜色花艺）+ 标题 + 「查看销售总览」按钮
 board.html            数据页：上传截图 → 识别 → 汇总看板
-assets/css/base.css   全局变量与通用样式
+assets/css/base.css   主题变量（日间 / 夜间两套）、通用样式
 assets/css/landing.css 封面样式
 assets/css/board.css  数据页样式
-assets/js/cosmos.js   封面粒子/星座/流星动效（可关，自动降级）
+assets/js/theme.js    日/夜主题切换按钮（点一下切换，长按 0.7 秒恢复按时间自动）
+assets/js/cosmos.js   封面花瓣光斑动效（唯一的持续动效，尊重“减少动态效果”）
 assets/js/parse.js    颜色/等级词表与汇总计算
 assets/js/ocr.js      截图识别流程（裁列 → 检测 → 逐行读数）
 assets/js/demo-data.js 示例数据
 assets/js/board.js    数据页交互与渲染
+assets/img/cover-light-m.jpg 日间封面（浅色花艺）
+assets/img/cover-a-m.jpg     夜间封面（夜色花艺）
 assets/vendor/ocr/    识别引擎与模型（PP-OCRv4，约 35MB，仅首次加载）
 ```
+
+## 主题（日间 / 夜间）
+
+- **9:00–18:00 自动用日间浅色**（奶白底 + 花粉色），其余时段自动切夜间深色；
+- 右上角太阳/月亮按钮：**点一下**在日/夜之间切换并记住选择，**长按 0.7 秒**恢复“按时间自动”；
+- 判断依据是设备本地时间，不联网。
+
 
 ## 怎么用
 
@@ -64,6 +74,8 @@ https://<用户名>.github.io/<仓库名>/
 
 ## 想改的地方
 
-- **封面文案**：`index.html` 里的 `hero__eyebrow`、`hero__title`、`hero__sub`、按钮文字 `cta__label`。
-- **封面背景**：`assets/css/landing.css` 顶部的 `.nebula--a/b/c` 渐变色，或把 `index.html` 的 `<canvas id="cosmos">` 换成一张图片。
+- **封面文案**：`index.html` 里的 `hero__title`（大标题）、`hero__lead`（一句话说明）、按钮文字 `cta__label`。
+- **封面背景**：日间用 `assets/img/cover-light-m.jpg`、夜间用 `assets/img/cover-a-m.jpg`，换图时保持竖图、宽度 1100px 左右、JPEG 质量 82 即可；文字一侧的柔化遮罩在 `landing.css` 的 `.veil`。
+- **配色**：两套主题的色值都在 `assets/css/base.css` 顶部（`:root` 为夜间，`html[data-theme="light"]` 为日间）；`--accent` 是主强调色，改这一处即可整体换色。
+- **主题时段**：`index.html` / `board.html` 头部的内联脚本里 `h >= 9 && h < 18`，改小时数即可。
 - **颜色词表**：`assets/js/parse.js` 里的 `COLORS`，当前是官方 13 色：浅粉色 / 深粉色 / 海粉色 / 天粉色 / 海粉紫 / 浅蓝色 / 深蓝色 / 海蓝色 / 天蓝色 / 海蓝紫 / 浅紫色 / 紫色 / 白色，等级只有 A / B / C。识别结果必须落进这 39 种组合，落不进来的会标成「未识别」让你手选——要加新颜色，在这里加词即可。

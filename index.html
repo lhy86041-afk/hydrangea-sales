@@ -3,60 +3,76 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0710">
+<meta name="theme-color" content="#f7f3ef" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="绣球花材销售数据看板：上传各账号销售统计截图，自动汇总为一份总账。">
-<title>绣球销量总览 · 绣球花材销售统计</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0912'/%3E%3Cg fill='%23f3a7c4'%3E%3Ccircle cx='32' cy='20' r='8'/%3E%3Ccircle cx='20' cy='31' r='8'/%3E%3Ccircle cx='44' cy='31' r='8'/%3E%3Ccircle cx='26' cy='44' r='8'/%3E%3Ccircle cx='38' cy='44' r='8'/%3E%3C/g%3E%3Ccircle cx='32' cy='33' r='5' fill='%23fff0f5'/%3E%3C/svg%3E">
+<title>绣球销量总览</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f7f3ef'/%3E%3Cg fill='%23e8a7c4'%3E%3Ccircle cx='32' cy='20' r='8'/%3E%3Ccircle cx='20' cy='31' r='8'/%3E%3Ccircle cx='44' cy='31' r='8'/%3E%3Ccircle cx='26' cy='44' r='8'/%3E%3Ccircle cx='38' cy='44' r='8'/%3E%3C/g%3E%3Ccircle cx='32' cy='33' r='5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/landing.css">
+<script>
+  /* 主题：9:00–18:00 默认浅色，其余时段深色；手动切换后记在本机 */
+  (function () {
+    var KEY = 'hs-theme';
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    var h = new Date().getHours();
+    var auto = (h >= 9 && h < 18) ? 'light' : 'dark';
+    var theme = (saved === 'light' || saved === 'dark') ? saved : auto;
+    var root = document.documentElement;
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-auto', auto);
+    window.__hsTheme = { KEY: KEY, auto: auto, theme: theme };
+  })();
+</script>
 </head>
 <body class="landing">
   <div class="bloom" aria-hidden="true">
-    <img id="bloomImg" src="assets/img/cover-a-m.jpg" alt="" fetchpriority="high" decoding="async">
+    <img id="bloomImg" alt="" fetchpriority="high" decoding="async"
+         data-light="assets/img/cover-light-m.jpg"
+         data-dark="assets/img/cover-a-m.jpg">
   </div>
+  <div class="veil" aria-hidden="true"></div>
+  <canvas id="cosmos" aria-hidden="true"></canvas>
 
-  <div class="sky">
-    <div class="nebula nebula--a"></div>
-    <div class="nebula nebula--b"></div>
-    <div class="nebula nebula--c"></div>
-    <div class="grain" aria-hidden="true"></div>
-    <canvas id="cosmos" aria-hidden="true"></canvas>
-  </div>
-
-  <div class="halo" aria-hidden="true"></div>
+  <button class="theme-btn theme-btn--cover" id="themeBtn" type="button" aria-label="切换日间 / 夜间">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4.2"></circle>
+      <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"></path>
+    </svg>
+  </button>
 
   <main class="hero">
-    <p class="hero__eyebrow reveal" style="--d:0ms">绣球花材<span class="sep">·</span>销售统计</p>
-    <h1 class="hero__title reveal" style="--d:140ms">绣球销量总览</h1>
-    <p class="hero__sub reveal" style="--d:300ms">四个账号的销量，一页看全</p>
-
-    <a class="cta reveal" style="--d:440ms" href="board.html">
-      <span class="cta__glow" aria-hidden="true"></span>
+    <h1 class="hero__title">绣球<br class="brk">销量总览</h1>
+    <p class="hero__lead">上传 4 个账号的销售截图，<br class="brk">10 秒汇总成一份总账</p>
+    <a class="cta" href="board.html">
       <span class="cta__label">查看销售总览</span>
       <svg class="cta__arrow" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
         <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
+      <i class="cta__sheen" aria-hidden="true"></i>
     </a>
-
-    <p class="hero__hint reveal" style="--d:600ms">上传销售统计截图 · 自动汇总为一份总账</p>
   </main>
 
-  <footer class="hero__foot reveal" style="--d:780ms">
-    <span>保存一次&nbsp;·&nbsp;随时再看</span>
-  </footer>
-
-  <script src="assets/js/cosmos.js" defer></script>
   <script>
-    /* 从封面进入才允许看数据页：直接打开 board.html 会被送回封面 */
+    /* 封面图按当前主题取一张（只加载一张） */
     (function () {
+      var t = document.documentElement.getAttribute('data-theme');
+      var img = document.getElementById('bloomImg');
+      if (img) img.src = t === 'light' ? img.dataset.light : img.dataset.dark;
+
+      var meta = document.getElementById('metaTheme');
+      if (meta) meta.setAttribute('content', t === 'light' ? '#f7f3ef' : '#08060c');
+
+      /* 从封面进入才允许看数据页：直接打开 board.html 会被送回封面 */
       var cta = document.querySelector('.cta');
-      if (!cta) return;
-      cta.addEventListener('click', function () {
+      if (cta) cta.addEventListener('click', function () {
         try { sessionStorage.setItem('hs-entered', '1'); } catch (e) {}
       });
     })();
   </script>
+  <script src="assets/js/theme.js" defer></script>
+  <script src="assets/js/cosmos.js" defer></script>
 </body>
 </html>
