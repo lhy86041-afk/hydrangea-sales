@@ -35,6 +35,14 @@
 
       <div class="slots" id="slots"></div>
 
+      <div class="upload-mini" id="uploadMini" hidden>
+        <span class="upload-mini__text" id="uploadMiniText"></span>
+        <span class="upload-mini__tools">
+          <button class="mini-btn" id="btnExportMini" type="button">导出 CSV</button>
+          <button class="mini-btn" id="btnReopen" type="button">重新上传</button>
+        </span>
+      </div>
+
       <div class="row-actions">
         <button class="btn btn--primary" id="btnRun" type="button">开始识别并汇总</button>
         <button class="btn" id="btnDemo" type="button">载入示例数据</button>
@@ -59,25 +67,29 @@
         </div>
         <div class="tabs" id="tabs"></div>
 
-        <div class="ref-shot" id="refShot" hidden>
-          <div class="ref-shot__bar">
-            <span class="ref-shot__title">原图对照</span>
-            <div class="ref-shot__tools">
-              <button type="button" class="ref-btn" id="refOut" aria-label="缩小">－</button>
-              <span class="ref-shot__zoom" id="refZoom">200%</span>
-              <button type="button" class="ref-btn" id="refIn" aria-label="放大">＋</button>
-              <button type="button" class="ref-btn ref-btn--toggle" id="refToggle">收起</button>
+        <div class="ref-compare">
+          <div class="ref-shot" id="refShot" hidden>
+            <div class="ref-shot__bar">
+              <span class="ref-shot__title">原图对照</span>
+              <div class="ref-shot__tools">
+                <button type="button" class="ref-btn" id="refOut" aria-label="缩小">－</button>
+                <span class="ref-shot__zoom" id="refZoom">100%</span>
+                <button type="button" class="ref-btn" id="refIn" aria-label="放大">＋</button>
+                <button type="button" class="ref-btn ref-btn--toggle" id="refToggle">收起</button>
+              </div>
             </div>
+            <div class="ref-shot__view" id="refShotView">
+              <img id="refShotImg" alt="该账号原始截图">
+              <i class="ref-shot__mark" id="refMark" hidden></i>
+            </div>
+            <p class="ref-shot__tip">滚动下面的表格，上图会跟着对齐到同一行。</p>
           </div>
-          <div class="ref-shot__view" id="refShotView">
-            <img id="refShotImg" alt="该账号原始截图">
+
+          <div class="table-scroll detail-scroll" id="detailScroll">
+            <table class="account-table" id="accountTable"></table>
           </div>
-          <p class="ref-shot__tip">在原图上拖到对应那一行，跟下面表格逐个对；看到错了直接改下面，总额会自动重算。</p>
         </div>
 
-        <div class="table-scroll">
-          <table class="account-table" id="accountTable"></table>
-        </div>
         <div class="row-actions row-actions--tight">
           <button class="btn btn--sm" id="btnAddRow" type="button">＋ 添加一行</button>
           <span class="muted small">改完数字会自动重算总额</span>

@@ -252,6 +252,37 @@ body.board {
   z-index: 2;
 }
 
+/* 识别完成后，上传区收成一行，把屏幕让给「原图 + 明细」对照 */
+#uploadCard.is-mini { padding: 13px 16px; }
+#uploadCard.is-mini .card__head { margin-bottom: 0; }
+#uploadCard.is-mini .muted,
+#uploadCard.is-mini .slots,
+#uploadCard.is-mini .row-actions,
+#uploadCard.is-mini #progress,
+#uploadCard.is-mini #notice { display: none !important; }
+
+.upload-mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+}
+.upload-mini__text { font-size: 11.5px; letter-spacing: 0.03em; color: var(--ink-dim); }
+.upload-mini__tools { display: flex; gap: 6px; flex: 0 0 auto; }
+.mini-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 210, 232, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink-dim);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.mini-btn:active { background: rgba(255, 157, 196, 0.18); color: #fff; }
+
 /* ---------- 按钮组 ---------- */
 .row-actions {
   display: flex;
@@ -402,12 +433,13 @@ th:first-child, td:first-child { text-align: left; }
 thead th {
   position: sticky;
   top: 0;
-  background: rgba(26, 20, 30, 0.98);
+  background: #191321;
   color: rgba(246, 238, 245, 0.52);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.1em;
   border-bottom: 1px solid rgba(255, 210, 232, 0.1);
+  z-index: 3;
 }
 tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.016); }
 tbody tr:active { background: rgba(255, 157, 196, 0.07); }
@@ -433,6 +465,19 @@ tfoot td {
   font-weight: 600;
   border-top: 1px solid rgba(255, 210, 232, 0.14);
 }
+
+/* 明细表：小计行钉在框底，表头钉在框顶，中间滚动 */
+.account-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: rgba(46, 26, 38, 0.98);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* 当前对照行：和上图色带同一条 */
+.account-table tbody tr.is-line td { background: rgba(255, 157, 196, 0.1); }
+.account-table tbody tr.is-line td:first-child { box-shadow: inset 2px 0 0 rgba(255, 132, 176, 0.9); }
 
 .grade-tag {
   display: inline-block;
@@ -492,9 +537,27 @@ tfoot td {
 }
 .tab__count { opacity: 0.55; font-size: 10.5px; margin-left: 5px; }
 
-/* ---------- 原图对照（内嵌缩放，不遮挡表格） ---------- */
-.ref-shot {
+/* ---------- 原图对照 + 明细表：同屏分栏，各自在固定框里滚动 ---------- */
+.ref-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: 12px;
+  height: min(72svh, 620px);
+  scroll-margin-top: 70px;
+}
+#detailCard { scroll-margin-top: 68px; }
+@media (max-width: 380px) {
+  .ref-compare { height: min(70svh, 560px); }
+}
+
+/* 内嵌缩放，不遮挡表格 */
+.ref-shot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 46%;
+  min-height: 132px;
   border-radius: 14px;
   border: 1px solid rgba(255, 210, 232, 0.14);
   background: rgba(255, 255, 255, 0.026);
@@ -507,7 +570,7 @@ tfoot td {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 7px 9px;
   border-bottom: 1px solid rgba(255, 210, 232, 0.1);
 }
 .ref-shot__title {
@@ -539,10 +602,11 @@ tfoot td {
   color: var(--ink-faint);
 }
 
-/* 图片容器：可左右上下拖动查看；高度受控，表格始终露在下面 */
+/* 图片容器：占满剩余高度，可左右上下拖动查看；表格始终在下面同一屏 */
 .ref-shot__view {
   position: relative;
-  max-height: 42vh;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   background: #f4f4f6;
@@ -557,13 +621,42 @@ tfoot td {
   -webkit-user-drag: none;
 }
 .ref-shot.is-collapsed .ref-shot__view { display: none; }
+.ref-shot.is-collapsed .ref-shot__tip { display: none; }
+.ref-shot.is-collapsed { flex: 0 0 auto; min-height: 0; }
 .ref-shot__view.is-focus { box-shadow: inset 0 0 0 2px rgba(255, 157, 196, 0.65); }
+
+/* 当前行色带：跟着表格滚动在图上滑动 */
+.ref-shot__mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  border-radius: 3px;
+  background: rgba(255, 106, 158, 0.16);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 84, 142, 0.85);
+  pointer-events: none;
+  z-index: 2;
+  transition: top 0.08s linear;
+}
+.ref-shot__mark[hidden] { display: none; }
+
 .ref-shot__tip {
   margin: 0;
-  padding: 8px 10px 10px;
-  font-size: 11px;
-  line-height: 1.6;
+  padding: 6px 10px 7px;
+  font-size: 10.5px;
+  line-height: 1.5;
   color: var(--ink-faint);
+  border-top: 1px solid rgba(255, 210, 232, 0.08);
+}
+
+/* 明细表固定框：表头与「小计」常驻，中间滚动 */
+.detail-scroll {
+  flex: 1 1 auto;
+  min-height: 120px;
+  margin-top: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 /* 明细表可编辑单元格 */

@@ -194,6 +194,23 @@
     $('#report').hidden = !(currentAgg && currentAgg.total > 0);
     $('#btnExport').hidden = !(currentAgg && currentAgg.total > 0);
     state.accounts.forEach(function (a, i) { updateSlot(i); });
+    syncUploadMini();
+  }
+
+  /* 有识别结果后，把上传区收成一行，让「原图 + 明细」占满一屏 */
+  function syncUploadMini() {
+    var hasFile = state.files.some(Boolean);
+    var show = hasFile && currentAgg && currentAgg.total > 0;
+    var card = $('#uploadCard');
+    var mini = $('#uploadMini');
+    if (card) card.classList.toggle('is-mini', !!show);
+    if (!mini) return;
+    mini.hidden = !show;
+    if (show) {
+      var n = state.files.filter(Boolean).length;
+      var text = $('#uploadMiniText');
+      if (text) text.textContent = n + ' 个账号已识别 · 合计 ' + fmt(currentAgg.total) + ' 扎';
+    }
   }
 
   /* ---------------- KPI：总销量 + 四个色系 ---------------- */
@@ -347,6 +364,9 @@
     var toggle = $('#refToggle');
     if (toggle) toggle.textContent = refOpen ? '收起' : '展开对照';
     if (!keepView && view) view.scrollTop = 0;
+    /* 缩放后色带要按新的图片尺寸重画 */
+    if (lastMark) placeMark(lastMark.pos, lastMark.band);
+    else if (refOpen && view) requestAnimationFrame(syncTableToRef);
   }
 
   function bindRefShot() {
@@ -377,7 +397,8 @@
     var table = $('#accountTable');
     if (!acc) return;
 
-    var rows = acc.rows.slice().sort(function (a, b) { return (b.qty || 0) - (a.qty || 0); });
+    /* 保持原图上的行序，方便一上一下对着改（不再按数量重排） */
+    var rows = acc.rows.slice();
 
     var html = '<datalist id="colorList">' + SaleParse.COLORS.map(function (c) {
       return '<option value="' + c + '"></option>';
@@ -389,7 +410,8 @@
     } else {
       rows.forEach(function (r) {
         var idx = acc.rows.indexOf(r);
-        html += '<tr data-pos="' + (typeof r.pos === 'number' ? r.pos.toFixed(4) : '') + '">' +
+        html += '<tr data-pos="' + (typeof r.pos === 'number' ? r.pos.toFixed(4) : '') + '"' +
+          ' data-h="' + (typeof r.h === 'number' ? r.h.toFixed(4) : '') + '">' +
           '<td><input class="cell cell--name' + (r.color === '未识别' ? ' is-todo' : '') + '" list="colorList" data-idx="' + idx + '" data-field="color" value="' + esc(r.color) + '" maxlength="8"' +
             (r.color === '未识别' ? ' title="色名没落进词库，点一下从列表里选"' : '') + '></td>' +
           '<td><select class="cell" data-idx="' + idx + '" data-field="grade">' +
@@ -409,6 +431,11 @@
     table.innerHTML = html;
 
     bindAccountEvents(acc);
+
+    /* 换账号/重新渲染后，表格回到顶部，对照图也回到第一行 */
+    var sc = $('#detailScroll');
+    if (sc) sc.scrollTop = 0;
+    requestAnimationFrame(syncTableToRef);
   }
 
   function bindAccountEvents(acc) {
@@ -455,7 +482,7 @@
       var jump = function () {
         var tr = input.closest('tr');
         var pos = tr ? parseFloat(tr.dataset.pos) : NaN;
-        if (!isNaN(pos)) scrollRefTo(pos);
+        if (!isNaN(pos)) scrollRefTo(pos, parseFloat(tr.dataset.h) || null);
       };
       input.addEventListener('focus', jump);
       if (input.tagName === 'SELECT') input.addEventListener('click', jump);
@@ -475,29 +502,101 @@
       tr.addEventListener('click', function (e) {
         if (e.target.closest('input, select, button')) return;
         var pos = parseFloat(tr.dataset.pos);
-        if (!isNaN(pos)) scrollRefTo(pos);
+        if (!isNaN(pos)) scrollRefTo(pos, parseFloat(tr.dataset.h) || null);
       });
     });
   }
 
   /* 把对照图滚到某一行（pos 为该行在图中的纵向比例 0~1） */
-  function scrollRefTo(pos) {
+  var lastMark = null;
+
+  /* 在图上画一条半透明「当前行」色带，眼里能立刻找到对应那一行 */
+  function placeMark(pos, band) {
+    var view = $('#refShotView');
+    var img = $('#refShotImg');
+    var mark = $('#refMark');
+    if (!view || !img || !mark) return;
+    if (pos === null || pos === undefined || isNaN(pos) || !img.getAttribute('src') || !refOpen) {
+      mark.hidden = true;
+      return;
+    }
+    function run() {
+      var box = img.getBoundingClientRect();
+      var ih = box.height;
+      if (!ih) return;
+      var h = (band || 0.024) * ih * 1.7;
+      h = Math.max(20, Math.min(h, ih * 0.14));
+      mark.style.width = Math.round(box.width) + 'px';
+      mark.style.height = Math.round(h) + 'px';
+      mark.style.top = Math.round(pos * ih - h / 2) + 'px';
+      mark.hidden = false;
+    }
+    if (img.complete && img.naturalHeight) run();
+    else img.addEventListener('load', run, { once: true });
+  }
+
+  function scrollRefTo(pos, band, opts) {
     var view = $('#refShotView');
     var img = $('#refShotImg');
     if (!view || !img || !img.getAttribute('src')) return;
     if (!refOpen) { refOpen = true; renderRefShot(true); }
+    lastMark = { pos: pos, band: band };
+    opts = opts || {};
 
     function run() {
       var h = img.getBoundingClientRect().height;
       if (!h) return;
-      var target = pos * h - view.clientHeight / 2;
-      view.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
-      view.classList.add('is-focus');
-      setTimeout(function () { view.classList.remove('is-focus'); }, 600);
+      /* 让这一行落进图框上三分之一处，下面的行还能看到，方便顺着一行行往下核 */
+      var target = pos * h - view.clientHeight * 0.34;
+      view.scrollTo({ top: Math.max(0, target), behavior: opts.instant ? 'auto' : 'smooth' });
+      if (!opts.quiet) {
+        view.classList.add('is-focus');
+        setTimeout(function () { view.classList.remove('is-focus'); }, 600);
+      }
     }
 
     if (img.complete && img.naturalHeight) run();
     else img.addEventListener('load', run, { once: true });
+    placeMark(pos, band);
+  }
+
+  /* 表格滚动 → 上图自动跟到同一行（图的滚动条不动，只跟随表格） */
+  var syncLock = false;
+
+  function syncTableToRef() {
+    var sc = $('#detailScroll');
+    if (!sc || !refOpen) return;
+    var rows = $$('#accountTable tbody tr', sc);
+    if (!rows.length) return;
+    var head = $('#accountTable thead');
+    var headH = head ? head.getBoundingClientRect().height : 0;
+    var topEdge = sc.getBoundingClientRect().top + headH;
+
+    var active = null;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getBoundingClientRect().bottom > topEdge + 2) { active = rows[i]; break; }
+    }
+    if (!active) return;
+    var pos = parseFloat(active.dataset.pos);
+
+    rows.forEach(function (tr) { tr.classList.remove('is-line'); });
+    /* 没有原图（示例数据/手工补的行）就不做高亮联动 */
+    if (isNaN(pos)) { placeMark(null); return; }
+    active.classList.add('is-line');
+    scrollRefTo(pos, parseFloat(active.dataset.h) || null, { instant: true, quiet: true });
+  }
+
+  function bindTableSync() {
+    var sc = $('#detailScroll');
+    if (!sc) return;
+    sc.addEventListener('scroll', function () {
+      if (syncLock) return;
+      syncLock = true;
+      requestAnimationFrame(function () {
+        syncLock = false;
+        syncTableToRef();
+      });
+    }, { passive: true });
   }
 
   /* ---------------- 进度 ---------------- */
@@ -562,6 +661,7 @@
                 grade: r.grade,
                 qty: clampNum(r.qty),
                 pos: typeof r.pos === 'number' ? r.pos : null,
+                h: typeof r.h === 'number' ? r.h : null,
                 unresolved: !!r.unresolved
               };
             });
@@ -584,6 +684,14 @@
       running = false;
       btn.disabled = false;
       btn.textContent = '重新识别';
+
+      /* 识别完直接把「明细 + 原图对照」顶到眼前，一屏内就能开始核对 */
+      var card = $('#detailCard');
+      if (card && !$('#report').hidden) {
+        setTimeout(function () {
+          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 260);
+      }
 
       var msgs = [];
       if (failed.length) {
@@ -667,6 +775,7 @@
       $('#report').hidden = true;
       $('#btnExport').hidden = true;
       progressEl.hidden = true;
+      syncUploadMini();
       var runBtn = $('#btnRun');
       runBtn.textContent = '开始识别并汇总';
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -680,7 +789,14 @@
     });
 
     $('#btnExport').addEventListener('click', exportCsv);
+    $('#btnExportMini').addEventListener('click', exportCsv);
+    $('#btnReopen').addEventListener('click', function () {
+      $('#uploadCard').classList.remove('is-mini');
+      $('#uploadMini').hidden = true;
+      $('#uploadCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     bindRefShot();
+    bindTableSync();
   }
 
   /* ---------------- 启动 ---------------- */
