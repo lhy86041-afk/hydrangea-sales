@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="绣球花材销售数据看板：上传各账号销售统计截图，自动汇总为一份总账。">
-<title>花事有数 · 绣球花材销售账本</title>
+<title>绣球销量总览 · 绣球花材销售统计</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0912'/%3E%3Cg fill='%23f3a7c4'%3E%3Ccircle cx='32' cy='20' r='8'/%3E%3Ccircle cx='20' cy='31' r='8'/%3E%3Ccircle cx='44' cy='31' r='8'/%3E%3Ccircle cx='26' cy='44' r='8'/%3E%3Ccircle cx='38' cy='44' r='8'/%3E%3C/g%3E%3Ccircle cx='32' cy='33' r='5' fill='%23fff0f5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/landing.css">
@@ -48,5 +48,15 @@
   </footer>
 
   <script src="assets/js/cosmos.js" defer></script>
+  <script>
+    /* 从封面进入才允许看数据页：直接打开 board.html 会被送回封面 */
+    (function () {
+      var cta = document.querySelector('.cta');
+      if (!cta) return;
+      cta.addEventListener('click', function () {
+        try { sessionStorage.setItem('hs-entered', '1'); } catch (e) {}
+      });
+    })();
+  </script>
 </body>
 </html>
