@@ -360,7 +360,7 @@
     box.classList.toggle('is-collapsed', !refOpen);
     img.style.width = (refOpen ? refZoom * 100 : 100) + '%';
     var zoomLabel = $('#refZoom');
-    if (zoomLabel) zoomLabel.textContent = refOpen ? Math.round(refZoom * 100) + '%' : '收起';
+    if (zoomLabel) zoomLabel.textContent = Math.round(refZoom * 100) + '%';
     var toggle = $('#refToggle');
     if (toggle) toggle.textContent = refOpen ? '收起' : '展开对照';
     if (!keepView && view) view.scrollTop = 0;

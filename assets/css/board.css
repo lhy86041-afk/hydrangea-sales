@@ -543,21 +543,14 @@ tfoot td {
   flex-direction: column;
   gap: 8px;
   margin-top: 12px;
-  height: min(72svh, 620px);
-  scroll-margin-top: 70px;
 }
 #detailCard { scroll-margin-top: 68px; }
-@media (max-width: 380px) {
-  .ref-compare { height: min(70svh, 560px); }
-}
 
 /* 内嵌缩放，不遮挡表格 */
 .ref-shot {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  max-height: 46%;
-  min-height: 132px;
   border-radius: 14px;
   border: 1px solid rgba(255, 210, 232, 0.14);
   background: rgba(255, 255, 255, 0.026);
@@ -602,11 +595,10 @@ tfoot td {
   color: var(--ink-faint);
 }
 
-/* 图片容器：占满剩余高度，可左右上下拖动查看；表格始终在下面同一屏 */
+/* 图片容器：固定高度，可左右上下拖动查看；表格紧贴其下，同一屏内对照 */
 .ref-shot__view {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
+  height: min(26svh, 240px);
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   background: #f4f4f6;
@@ -649,10 +641,10 @@ tfoot td {
   border-top: 1px solid rgba(255, 210, 232, 0.08);
 }
 
-/* 明细表固定框：表头与「小计」常驻，中间滚动 */
+/* 明细表固定框：表头与「小计」常驻，中间滚动；行数少时框自己收紧 */
 .detail-scroll {
-  flex: 1 1 auto;
-  min-height: 120px;
+  flex: 0 1 auto;
+  max-height: min(40svh, 360px);
   margin-top: 0;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
