@@ -601,18 +601,37 @@
     }, { passive: true });
   }
 
-  /* ---------------- 进度 ---------------- */
+  /* ---------------- 进度（居中弹窗，完成后自动关闭） ---------------- */
   var progressEl = $('#progress');
   var progressFill = $('#progressFill');
   var progressText = $('#progressText');
+  var progressPct = $('#progressPct');
+  var progressBar = progressEl ? progressEl.querySelector('.modal__bar') : null;
+  var progressEyebrow = progressEl ? progressEl.querySelector('.modal__eyebrow') : null;
 
   function showProgress(text, pct) {
+    var p = Math.max(0, Math.min(1, pct || 0));
     progressEl.hidden = false;
+    progressEl.classList.remove('is-done');
+    if (progressEyebrow) progressEyebrow.textContent = '识别中';
+    document.body.classList.add('is-busy');
     progressText.textContent = text;
-    progressFill.style.width = Math.round(pct * 100) + '%';
+    if (progressBar) progressBar.classList.toggle('is-idle', p < 0.02);
+    progressFill.style.width = Math.round(p * 100) + '%';
+    if (progressPct) progressPct.textContent = Math.round(p * 100) + '%';
   }
   function hideProgress() {
-    setTimeout(function () { progressEl.hidden = true; }, 900);
+    /* 完成状态停留一下，再直接收起（不做渐隐，避免卡片半透明时露出底下的页面） */
+    progressEl.classList.add('is-done');
+    if (progressEyebrow) progressEyebrow.textContent = '完成';
+    setTimeout(function () {
+      progressEl.hidden = true;
+      progressEl.classList.remove('is-done');
+      progressFill.style.width = '0%';
+      if (progressBar) progressBar.classList.remove('is-idle');
+      if (progressPct) progressPct.textContent = '0%';
+      document.body.classList.remove('is-busy');
+    }, 620);
   }
 
   function notice(msg) {
@@ -681,7 +700,12 @@
     seq.then(function () {
       save();
       recompute();
-      showProgress('识别完成', 1);
+      var totRows = 0; var totSum = 0;
+      state.accounts.forEach(function (a) {
+        totRows += a.rows.length;
+        totSum += sumOf(a.rows);
+      });
+      showProgress(totRows ? ('已汇总 ' + totRows + ' 条 · ' + totSum + ' 扎') : '没有识别到数据', 1);
       hideProgress();
       running = false;
       btn.disabled = false;

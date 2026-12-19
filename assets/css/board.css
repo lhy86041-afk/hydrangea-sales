@@ -272,7 +272,6 @@ html[data-theme="light"] .bg {
 #uploadCard.is-mini .muted,
 #uploadCard.is-mini .slots,
 #uploadCard.is-mini .row-actions,
-#uploadCard.is-mini #progress,
 #uploadCard.is-mini #notice { display: none !important; }
 
 .upload-mini {
@@ -310,28 +309,91 @@ html[data-theme="light"] .bg {
 #uploadCard .row-actions .btn:not(.btn--primary) { flex: 1 1 calc(50% - 5px); }
 .btn--sm { min-height: 40px; padding: 0 16px; font-size: 13px; border-radius: 999px; }
 
-/* ---------- 进度 ---------- */
-.progress { margin-top: 16px; }
-.progress__bar {
+/* ---------- 识别进度弹窗 ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg-veil);
+  -webkit-backdrop-filter: blur(7px) saturate(1.05);
+  backdrop-filter: blur(7px) saturate(1.05);
+  animation: modal-in 0.24s var(--ease) both;
+}
+.modal.is-done .modal__eyebrow::before { animation: none; opacity: 1; transform: none; }
+.modal__card {
+  width: 100%;
+  max-width: 300px;
+  padding: 22px 20px 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 22px 46px -30px rgba(0, 0, 0, 0.4);
+  text-align: center;
+}
+.modal__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+}
+.modal__eyebrow::before {
+  content: "";
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot-pulse 1.4s ease-in-out infinite;
+}
+@keyframes dot-pulse { 50% { opacity: 0.3; transform: scale(0.7); } }
+.modal__text {
+  margin-top: 12px;
+  min-height: 44px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.modal__bar {
+  margin-top: 16px;
   height: 4px;
   border-radius: 99px;
   background: var(--fill-2);
   overflow: hidden;
 }
-.progress__bar i {
+.modal__bar i {
   display: block;
   height: 100%;
   width: 0%;
   border-radius: 99px;
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  transition: width 0.35s var(--ease);
+  transition: width 0.4s var(--ease);
 }
-.progress__text {
-  margin-top: 8px;
-  font-size: 12px;
-  letter-spacing: 0.05em;
+/* 还在载入模型（0%）时用一条跑动的小光条，避免看起来卡住 */
+.modal__bar.is-idle i {
+  width: 34%;
+  transition: none;
+  animation: bar-idle 1.5s ease-in-out infinite;
+}
+@keyframes bar-idle {
+  0% { transform: translateX(-105%); }
+  100% { transform: translateX(305%); }
+}
+.modal__pct {
+  margin-top: 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-faint);
 }
+@keyframes modal-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+body.is-busy { overflow: hidden; }
 
 .notice {
   margin-top: 12px;

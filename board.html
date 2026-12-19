@@ -78,11 +78,6 @@
         <button class="btn" id="btnExport" type="button" hidden>导出 CSV</button>
       </div>
 
-      <div class="progress" id="progress" hidden>
-        <div class="progress__bar"><i id="progressFill"></i></div>
-        <p class="progress__text" id="progressText">准备中…</p>
-      </div>
-
       <p class="notice" id="notice" hidden></p>
     </section>
 
@@ -141,6 +136,16 @@
       <p class="foot-note">数据只保存在这台设备的浏览器里，不会上传到任何服务器。</p>
     </section>
   </main>
+
+  <!-- 识别进度：居中弹窗，完成后自动关闭 -->
+  <div class="modal" id="progress" hidden role="status" aria-live="polite">
+    <div class="modal__card">
+      <p class="modal__eyebrow">识别中</p>
+      <p class="modal__text" id="progressText">准备中…</p>
+      <div class="modal__bar"><i id="progressFill"></i></div>
+      <p class="modal__pct" id="progressPct">0%</p>
+    </div>
+  </div>
 
   <script src="assets/js/theme.js" defer></script>
   <script src="assets/js/parse.js"></script>
