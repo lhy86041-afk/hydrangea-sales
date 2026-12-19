@@ -210,10 +210,11 @@
 
     html += fam.map(function (f) {
       var pct = total ? Math.round(f.qty / total * 100) : 0;
+      var sub = f.qty ? '占 ' + pct + '% · ' + esc(f.short) : '本次无销量';
       return '<div class="kpi kpi--fam kpi--' + f.key + '">' +
         '<div class="kpi__label">' + esc(f.label) + '</div>' +
         '<div class="kpi__value">' + fmt(f.qty) + '<small>扎</small></div>' +
-        '<div class="kpi__sub">占 ' + pct + '% · ' + esc(f.short) + '</div>' +
+        '<div class="kpi__sub">' + sub + '</div>' +
         '<div class="kpi__bar"><span style="width:' + Math.max(f.qty ? 3 : 0, pct) + '%"></span></div>' +
       '</div>';
     }).join('');
@@ -243,13 +244,7 @@
     });
 
     var colors = Object.keys(map);
-    if (state.sort === 'color') {
-      colors.sort(function (a, b) {
-        return SaleParse.COLORS.indexOf(a) - SaleParse.COLORS.indexOf(b);
-      });
-    } else {
-      colors.sort(function (a, b) { return map[b].total - map[a].total; });
-    }
+    colors.sort(function (a, b) { return map[b].total - map[a].total; });
 
     var html = '<thead><tr><th>颜色</th>' +
       activeAccounts.map(function (a) { return '<th>' + esc(a.name) + '</th>'; }).join('') +
@@ -263,7 +258,7 @@
       html += '<tr class="rank-row' + (open ? ' is-open' : '') + '" data-color="' + esc(color) + '">' +
         '<td class="name"><span class="caret">▸</span>' +
           '<span class="dot dot--' + famKey + '"></span>' +
-          '<span class="rank">' + (state.sort === 'qty' ? (idx + 1) : '·') + '</span>' + esc(color) +
+          '<span class="rank">' + (idx + 1) + '</span>' + esc(color) +
         '</td>';
       activeAccounts.forEach(function (a) {
         var v = row.per[a.id] || 0;
@@ -686,15 +681,6 @@
 
     $('#btnExport').addEventListener('click', exportCsv);
     bindRefShot();
-
-    $$('#sortSeg .seg__btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        $$('#sortSeg .seg__btn').forEach(function (b) { b.classList.remove('is-on'); });
-        btn.classList.add('is-on');
-        state.sort = btn.dataset.sort;
-        renderTotalTable(currentAgg);
-      });
-    });
   }
 
   /* ---------------- 启动 ---------------- */
