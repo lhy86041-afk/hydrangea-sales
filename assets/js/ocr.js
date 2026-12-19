@@ -204,7 +204,7 @@
               var d = decide(v);
               return d ? d.value : null;
             });
-            return finalize(labels, qtys, guessed);
+            return finalize(labels, qtys, guessed, canvas.height);
           });
         });
       });
@@ -448,7 +448,7 @@
     return { digit: bestIdx, score: best, confident: confident };
   }
 
-  function finalize(labels, qtys, guessed) {
+  function finalize(labels, qtys, guessed, canvasH) {
     var rows = [];
     guessed = guessed || [];
     labels.forEach(function (l, i) {
@@ -460,6 +460,8 @@
         color: color,
         grade: l.info.grade,
         qty: resolved ? qty : 0,
+        // 该行在原图中的纵向位置（0~1），用于点表格行时把原图跳到对应位置
+        pos: canvasH ? Math.max(0, Math.min(1, l.y / canvasH)) : null,
         // 数量没读到、色名没落进词库、或靠字形猜出来的，都标出来让人确认
         unresolved: !resolved || color === '未识别' || guessed.indexOf(i) > -1
       });

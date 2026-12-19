@@ -11,7 +11,8 @@
     accounts: [],
     files: [],
     activeTab: 0,
-    sort: 'qty'
+    sort: 'qty',
+    expanded: {}
   };
 
   /* ---------------- 基础工具 ---------------- */
@@ -40,6 +41,7 @@
     }
     state.files = [null, null, null, null];
     state.activeTab = 0;
+    state.expanded = {};
   }
 
   /* ---------------- 本地存储 ---------------- */
@@ -185,9 +187,6 @@
 
   function renderAll() {
     renderKpis();
-    renderGradeBars();
-    renderColorBars();
-    renderMatrix();
     renderTotalTable(currentAgg);
     renderTabs();
     renderRefShot();
@@ -197,115 +196,32 @@
     state.accounts.forEach(function (a, i) { updateSlot(i); });
   }
 
-  /* ---------------- KPI ---------------- */
+  /* ---------------- KPI：总销量 + 四个色系 ---------------- */
   function renderKpis() {
     var agg = currentAgg || SaleParse.aggregate(state.accounts);
-    var top = agg.top;
-    var cards = [
-      { label: 'TOTAL / 总销量', value: fmt(agg.total), unit: '扎', sub: agg.activeAccounts + ' 个账号合计' },
-      { label: 'KINDS / 品种数', value: fmt(agg.kinds), unit: '款', sub: '颜色 × 等级组合' },
-      { label: 'ACCOUNTS / 账号', value: fmt(agg.activeAccounts), unit: '/ 4', sub: '已纳入统计' },
-      {
-        label: 'TOP / 最高单品',
-        value: top ? fmt(top.qty) : '0',
-        unit: '扎',
-        sub: top ? (top.color + ' · ' + top.grade + '级') : '暂无数据'
-      }
-    ];
+    var total = agg.total || 0;
+    var fam = agg.families || [];
 
-    $('#kpis').innerHTML = cards.map(function (c) {
-      return '<div class="kpi">' +
-        '<div class="kpi__label">' + esc(c.label) + '</div>' +
-        '<div class="kpi__value">' + esc(c.value) + '<small>' + esc(c.unit) + '</small></div>' +
-        '<div class="kpi__sub">' + esc(c.sub) + '</div>' +
+    var html = '<div class="kpi kpi--total">' +
+      '<div class="kpi__label">TOTAL / 总销量</div>' +
+      '<div class="kpi__value">' + fmt(total) + '<small>扎</small></div>' +
+      '<div class="kpi__sub">' + agg.activeAccounts + ' 个账号 · ' + agg.kinds + ' 个品种</div>' +
+    '</div>';
+
+    html += fam.map(function (f) {
+      var pct = total ? Math.round(f.qty / total * 100) : 0;
+      return '<div class="kpi kpi--fam kpi--' + f.key + '">' +
+        '<div class="kpi__label">' + esc(f.label) + '</div>' +
+        '<div class="kpi__value">' + fmt(f.qty) + '<small>扎</small></div>' +
+        '<div class="kpi__sub">占 ' + pct + '% · ' + esc(f.short) + '</div>' +
+        '<div class="kpi__bar"><span style="width:' + Math.max(f.qty ? 3 : 0, pct) + '%"></span></div>' +
       '</div>';
     }).join('');
+
+    $('#kpis').innerHTML = html;
   }
 
-  /* ---------------- 条形图 ---------------- */
-  function renderBars(containerId, items, badgeId, total) {
-    var box = $('#' + containerId);
-    var badge = $('#' + badgeId);
-    if (badge) badge.textContent = '合计 ' + fmt(total) + ' 扎';
-    if (!items.length) {
-      box.innerHTML = '<p class="muted">暂无数据</p>';
-      return;
-    }
-    var max = items[0].qty || 1;
-    box.innerHTML = items.map(function (it) {
-      var pct = Math.max(2, Math.round(it.qty / max * 100));
-      var cls = it.grade ? ('g-' + it.grade.toLowerCase()) : '';
-      return '<div class="bar-row">' +
-        '<div class="bar-row__label">' + esc(it.label) + '</div>' +
-        '<div class="bar-row__track"><div class="bar-row__fill ' + cls + '" style="width:' + pct + '%"></div></div>' +
-        '<div class="bar-row__value">' + fmt(it.qty) + '</div>' +
-      '</div>';
-    }).join('');
-  }
-
-  function renderGradeBars() {
-    var agg = currentAgg || SaleParse.aggregate(state.accounts);
-    var items = agg.grades.filter(function (g) { return g.qty > 0; }).map(function (g) {
-      return { label: g.grade + ' 级', grade: g.grade, qty: g.qty };
-    });
-    items.sort(function (a, b) { return b.qty - a.qty; });
-    renderBars('gradeBars', items, 'gradeTotalBadge', agg.total);
-  }
-
-  function renderColorBars() {
-    var agg = currentAgg || SaleParse.aggregate(state.accounts);
-    var items = agg.colors.slice(0, 12).map(function (c) {
-      return { label: c.color, qty: c.qty };
-    });
-    renderBars('colorBars', items, 'colorTotalBadge', agg.total);
-  }
-
-  /* ---------------- 矩阵表 ---------------- */
-  function renderMatrix() {
-    var agg = currentAgg || SaleParse.aggregate(state.accounts);
-    var table = $('#matrixTable');
-    var grades = ['A', 'B', 'C'];
-
-    if (!agg.items.length) {
-      table.innerHTML = '<tbody><tr><td>暂无数据</td></tr></tbody>';
-      return;
-    }
-
-    var map = {};
-    agg.items.forEach(function (it) {
-      if (!map[it.color]) map[it.color] = { A: 0, B: 0, C: 0, total: 0 };
-      map[it.color][it.grade] = it.qty;
-      map[it.color].total += it.qty;
-    });
-
-    var colors = Object.keys(map).sort(function (a, b) { return map[b].total - map[a].total; });
-
-    var html = '<thead><tr><th>颜色</th>' +
-      grades.map(function (g) { return '<th>' + g + ' 级</th>'; }).join('') +
-      '<th>小计</th></tr></thead><tbody>';
-
-    colors.forEach(function (c) {
-      var row = map[c];
-      var max = Math.max(row.A, row.B, row.C);
-      html += '<tr><td class="rowhead">' + esc(c) + '</td>';
-      grades.forEach(function (g) {
-        var v = row[g];
-        html += '<td class="' + (v === 0 ? 'zero' : (v === max ? 'hi' : '')) + '">' + (v ? fmt(v) : '–') + '</td>';
-      });
-      html += '<td class="sum">' + fmt(row.total) + '</td></tr>';
-    });
-
-    var gradeTotals = { A: 0, B: 0, C: 0 };
-    colors.forEach(function (c) { grades.forEach(function (g) { gradeTotals[g] += map[c][g]; }); });
-
-    html += '</tbody><tfoot><tr><td>合计</td>' +
-      grades.map(function (g) { return '<td>' + fmt(gradeTotals[g]) + '</td>'; }).join('') +
-      '<td>' + fmt(agg.total) + '</td></tr></tfoot>';
-
-    table.innerHTML = html;
-  }
-
-  /* ---------------- 总榜 ---------------- */
+  /* ---------------- 总榜：按 13 个颜色分组，点开看 A/B/C ---------------- */
   function renderTotalTable(agg) {
     if (!agg) return;
     var table = $('#totalTable');
@@ -316,30 +232,55 @@
       return;
     }
 
-    var items = agg.items.slice();
-    if (state.sort === 'grade') {
-      items.sort(function (a, b) {
-        return a.grade === b.grade ? b.qty - a.qty : a.grade.localeCompare(b.grade);
+    /* color -> { A: {qty, per}, ... , total, per } */
+    var map = {};
+    agg.items.forEach(function (it) {
+      if (!map[it.color]) map[it.color] = { total: 0, per: {}, grades: { A: null, B: null, C: null } };
+      var c = map[it.color];
+      c.total += it.qty;
+      c.grades[it.grade] = it;
+      Object.keys(it.per).forEach(function (k) { c.per[k] = (c.per[k] || 0) + it.per[k]; });
+    });
+
+    var colors = Object.keys(map);
+    if (state.sort === 'color') {
+      colors.sort(function (a, b) {
+        return SaleParse.COLORS.indexOf(a) - SaleParse.COLORS.indexOf(b);
       });
-    } else if (state.sort === 'color') {
-      items.sort(function (a, b) {
-        return a.color === b.color ? a.grade.localeCompare(b.grade) : a.color.localeCompare(b.color, 'zh');
-      });
+    } else {
+      colors.sort(function (a, b) { return map[b].total - map[a].total; });
     }
 
-    var html = '<thead><tr><th>品种 · 等级</th>' +
+    var html = '<thead><tr><th>颜色</th>' +
       activeAccounts.map(function (a) { return '<th>' + esc(a.name) + '</th>'; }).join('') +
       '<th>合计</th></tr></thead><tbody>';
 
-    items.forEach(function (it, idx) {
-      html += '<tr><td class="name"><span class="rank">' + (state.sort === 'qty' ? (idx + 1) : '·') + '</span>' +
-        '<span class="grade-tag ' + it.grade.toLowerCase() + '">' + it.grade + '</span>' +
-        esc(it.color) + '</td>';
+    colors.forEach(function (color, idx) {
+      var row = map[color];
+      var open = state.expanded[color];
+      var famKey = SaleParse.familyOf ? SaleParse.familyOf(color) : '';
+
+      html += '<tr class="rank-row' + (open ? ' is-open' : '') + '" data-color="' + esc(color) + '">' +
+        '<td class="name"><span class="caret">▸</span>' +
+          '<span class="dot dot--' + famKey + '"></span>' +
+          '<span class="rank">' + (state.sort === 'qty' ? (idx + 1) : '·') + '</span>' + esc(color) +
+        '</td>';
       activeAccounts.forEach(function (a) {
-        var v = it.per[a.id] || 0;
+        var v = row.per[a.id] || 0;
         html += '<td class="' + (v ? '' : 'zero') + '">' + (v ? fmt(v) : '–') + '</td>';
       });
-      html += '<td class="sum">' + fmt(it.qty) + '</td></tr>';
+      html += '<td class="sum">' + fmt(row.total) + '</td></tr>';
+
+      ['A', 'B', 'C'].forEach(function (g) {
+        var it = row.grades[g];
+        html += '<tr class="sub-row sub-row--grade" data-sub="' + esc(color) + '"' + (open ? '' : ' hidden') + '>' +
+          '<td class="name"><span class="grade-tag ' + g.toLowerCase() + '">' + g + '</span><span class="sub-row__grade">级</span></td>' +
+          activeAccounts.map(function (a) {
+            var v = it ? (it.per[a.id] || 0) : 0;
+            return '<td class="' + (v ? '' : 'zero') + '">' + (v ? fmt(v) : '–') + '</td>';
+          }).join('') +
+          '<td class="sum">' + (it ? fmt(it.qty) : '–') + '</td></tr>';
+      });
     });
 
     html += '</tbody><tfoot><tr><td>合计</td>' +
@@ -347,6 +288,14 @@
       '<td>' + fmt(agg.total) + '</td></tr></tfoot>';
 
     table.innerHTML = html;
+
+    $$('.rank-row', table).forEach(function (tr) {
+      tr.addEventListener('click', function () {
+        var color = tr.dataset.color;
+        state.expanded[color] = !state.expanded[color];
+        renderTotalTable(currentAgg);
+      });
+    });
   }
 
   /* ---------------- 选项卡 ---------------- */
@@ -367,44 +316,64 @@
     });
   }
 
-  /* 明细表上方的「原图对照」：当前账号的截图缩略，点一下看大图 */
-  function renderRefShot() {
+  /* 明细表上方的「原图对照」：图片就在页面里缩放、可拖动，
+     不遮挡下面的表格，改数字时能一上一下对着看 */
+  var refZoom = 1;
+  var refOpen = true;
+
+  function renderRefShot(keepView) {
     var box = $('#refShot');
     var img = $('#refShotImg');
-    var btn = $('#refShotBtn');
+    var view = $('#refShotView');
     if (!box || !img) return;
+
     var file = state.files[state.activeTab];
-    if (!file) { box.hidden = true; img.removeAttribute('src'); return; }
-    if (img.dataset.for === file.name + file.size) { box.hidden = false; return; }
-    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
-    var url = URL.createObjectURL(file);
-    img.src = url;
-    img.dataset.url = url;
-    img.dataset.for = file.name + file.size;
-    box.hidden = false;
-    if (btn) {
-      btn.onclick = function () { openLightbox(url); };
+    if (!file) {
+      box.hidden = true;
+      img.removeAttribute('src');
+      return;
     }
+
+    if (img.dataset.for !== file.name + file.size) {
+      if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+      var url = URL.createObjectURL(file);
+      img.src = url;
+      img.dataset.url = url;
+      img.dataset.for = file.name + file.size;
+      refOpen = true;
+      refZoom = 1;
+    }
+
+    box.hidden = false;
+    box.classList.toggle('is-collapsed', !refOpen);
+    img.style.width = (refOpen ? refZoom * 100 : 100) + '%';
+    var zoomLabel = $('#refZoom');
+    if (zoomLabel) zoomLabel.textContent = refOpen ? Math.round(refZoom * 100) + '%' : '收起';
+    var toggle = $('#refToggle');
+    if (toggle) toggle.textContent = refOpen ? '收起' : '展开对照';
+    if (!keepView && view) view.scrollTop = 0;
   }
 
-  /* 大图查看层：手机上比开新标签页稳，也不丢页面状态 */
-  function openLightbox(url) {
-    var lb = $('#lightbox');
-    var img = $('#lightboxImg');
-    if (!lb || !img) { window.open(url, '_blank'); return; }
-    img.src = url;
-    lb.hidden = false;
-    lb.scrollTop = 0;
-    document.documentElement.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-  }
+  function bindRefShot() {
+    var view = $('#refShotView');
+    var zin = $('#refIn');
+    var zout = $('#refOut');
+    var toggle = $('#refToggle');
+    if (!view) return;
 
-  function closeLightbox() {
-    var lb = $('#lightbox');
-    if (!lb || lb.hidden) return;
-    lb.hidden = true;
-    document.documentElement.style.overflow = '';
-    document.body.style.overflow = '';
+    function setZoom(z) {
+      refZoom = Math.max(1, Math.min(4, Math.round(z * 10) / 10));
+      refOpen = true;
+      renderRefShot(true);
+    }
+    if (zin) zin.addEventListener('click', function () { setZoom(refZoom + 0.4); });
+    if (zout) zout.addEventListener('click', function () { setZoom(refZoom - 0.4); });
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        refOpen = !refOpen;
+        renderRefShot(true);
+      });
+    }
   }
 
   /* ---------------- 分账号明细 ---------------- */
@@ -425,7 +394,7 @@
     } else {
       rows.forEach(function (r) {
         var idx = acc.rows.indexOf(r);
-        html += '<tr>' +
+        html += '<tr data-pos="' + (typeof r.pos === 'number' ? r.pos.toFixed(4) : '') + '">' +
           '<td><input class="cell cell--name' + (r.color === '未识别' ? ' is-todo' : '') + '" list="colorList" data-idx="' + idx + '" data-field="color" value="' + esc(r.color) + '" maxlength="8"' +
             (r.color === '未识别' ? ' title="色名没落进词库，点一下从列表里选"' : '') + '></td>' +
           '<td><select class="cell" data-idx="' + idx + '" data-field="grade">' +
@@ -478,9 +447,6 @@
         save();
         currentAgg = SaleParse.aggregate(state.accounts);
         renderKpis();
-        renderGradeBars();
-        renderColorBars();
-        renderMatrix();
         renderTotalTable(currentAgg);
         var foot = $('#accountTable tfoot td:nth-child(2)');
         if (foot) foot.textContent = fmt(sumOf(acc.rows));
@@ -490,6 +456,14 @@
       if (input.tagName === 'INPUT' && input.dataset.field === 'qty') {
         input.addEventListener('input', handler);
       }
+      /* 点到某一行的任一格子，上面的原图就跳到这一行，边看边改 */
+      var jump = function () {
+        var tr = input.closest('tr');
+        var pos = tr ? parseFloat(tr.dataset.pos) : NaN;
+        if (!isNaN(pos)) scrollRefTo(pos);
+      };
+      input.addEventListener('focus', jump);
+      if (input.tagName === 'SELECT') input.addEventListener('click', jump);
     });
 
     $$('#accountTable [data-del]').forEach(function (btn) {
@@ -500,6 +474,35 @@
         recompute();
       });
     });
+
+    /* 点某一行 → 上面原图滚到对应位置，方便核这一行 */
+    $$('#accountTable tbody tr', $('#accountTable')).forEach(function (tr) {
+      tr.addEventListener('click', function (e) {
+        if (e.target.closest('input, select, button')) return;
+        var pos = parseFloat(tr.dataset.pos);
+        if (!isNaN(pos)) scrollRefTo(pos);
+      });
+    });
+  }
+
+  /* 把对照图滚到某一行（pos 为该行在图中的纵向比例 0~1） */
+  function scrollRefTo(pos) {
+    var view = $('#refShotView');
+    var img = $('#refShotImg');
+    if (!view || !img || !img.getAttribute('src')) return;
+    if (!refOpen) { refOpen = true; renderRefShot(true); }
+
+    function run() {
+      var h = img.getBoundingClientRect().height;
+      if (!h) return;
+      var target = pos * h - view.clientHeight / 2;
+      view.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+      view.classList.add('is-focus');
+      setTimeout(function () { view.classList.remove('is-focus'); }, 600);
+    }
+
+    if (img.complete && img.naturalHeight) run();
+    else img.addEventListener('load', run, { once: true });
   }
 
   /* ---------------- 进度 ---------------- */
@@ -563,6 +566,7 @@
                 color: r.color,
                 grade: r.grade,
                 qty: clampNum(r.qty),
+                pos: typeof r.pos === 'number' ? r.pos : null,
                 unresolved: !!r.unresolved
               };
             });
@@ -616,6 +620,9 @@
       ].join(','));
     });
     lines.push('合计,,' + active.map(function (a) { return a.sum || 0; }).join(',') + ',' + agg.total);
+    lines.push('');
+    lines.push('色系,数量(扎)');
+    (agg.families || []).forEach(function (f) { lines.push([f.label, f.qty].join(',')); });
     lines.push('');
     lines.push('账号,颜色,等级,数量(扎)');
     state.accounts.forEach(function (a) {
@@ -678,16 +685,7 @@
     });
 
     $('#btnExport').addEventListener('click', exportCsv);
-
-    var lb = $('#lightbox');
-    if (lb) {
-      lb.addEventListener('click', function (e) {
-        if (e.target === lb || e.target.id === 'lightboxClose') closeLightbox();
-      });
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeLightbox();
-      });
-    }
+    bindRefShot();
 
     $$('#sortSeg .seg__btn').forEach(function (btn) {
       btn.addEventListener('click', function () {

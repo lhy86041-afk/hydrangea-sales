@@ -15,6 +15,21 @@
 
   var GRADES = ['A', 'B', 'C'];
 
+  /* 色系归类：13 种颜色归入 4 个色系，用于 KPI 总览 */
+  var FAMILIES = [
+    { key: 'blue', label: '蓝色总销量', colors: ['浅蓝色', '深蓝色', '海蓝色', '天蓝色'], short: '浅蓝 · 深蓝 · 海蓝 · 天蓝' },
+    { key: 'pink', label: '粉色总销量', colors: ['浅粉色', '深粉色', '海粉色', '天粉色'], short: '浅粉 · 深粉 · 海粉 · 天粉' },
+    { key: 'mixed', label: '杂色总销量', colors: ['浅紫色', '紫色', '海蓝紫', '海粉紫'], short: '浅紫 · 紫 · 海蓝紫 · 海粉紫' },
+    { key: 'white', label: '白色总销量', colors: ['白色'], short: '白色' }
+  ];
+
+  function familyOf(color) {
+    for (var i = 0; i < FAMILIES.length; i++) {
+      if (FAMILIES[i].colors.indexOf(color) > -1) return FAMILIES[i].key;
+    }
+    return '';
+  }
+
   var GRADE_RE = /([ABC])\s*[级級汲极]\s*[^\d]{0,4}?(\d{1,4})/;
 
   function toHalfWidth(s) {
@@ -239,12 +254,20 @@
       return { grade: g, qty: gradeMap[g] || 0 };
     });
 
+    // 色系汇总：蓝色 / 粉色 / 杂色 / 白色
+    var families = FAMILIES.map(function (f) {
+      var sum = 0;
+      f.colors.forEach(function (c) { sum += colorMap[c] || 0; });
+      return { key: f.key, label: f.label, short: f.short, colors: f.colors, qty: sum };
+    });
+
     return {
       total: total,
       activeAccounts: activeAccounts,
       items: items,
       colors: colors,
       grades: grades,
+      families: families,
       kinds: items.length,
       top: items.length ? items[0] : null
     };
@@ -252,6 +275,9 @@
 
   global.SaleParse = {
     COLORS: COLORS,
+    GRADES: GRADES,
+    FAMILIES: FAMILIES,
+    familyOf: familyOf,
     parseText: parseText,
     parseBlocks: parseBlocks,
     parseLine: parseLine,

@@ -58,12 +58,23 @@
           <span class="badge">可修改</span>
         </div>
         <div class="tabs" id="tabs"></div>
+
         <div class="ref-shot" id="refShot" hidden>
-          <button type="button" class="ref-shot__thumb" id="refShotBtn" aria-label="查看原图">
+          <div class="ref-shot__bar">
+            <span class="ref-shot__title">原图对照</span>
+            <div class="ref-shot__tools">
+              <button type="button" class="ref-btn" id="refOut" aria-label="缩小">－</button>
+              <span class="ref-shot__zoom" id="refZoom">200%</span>
+              <button type="button" class="ref-btn" id="refIn" aria-label="放大">＋</button>
+              <button type="button" class="ref-btn ref-btn--toggle" id="refToggle">收起</button>
+            </div>
+          </div>
+          <div class="ref-shot__view" id="refShotView">
             <img id="refShotImg" alt="该账号原始截图">
-          </button>
-          <p class="ref-shot__tip">左边是该账号原图缩略，点一下看大图对照；改错的数字直接改右边表格，总额会自动重算</p>
+          </div>
+          <p class="ref-shot__tip">在原图上拖到对应那一行，跟下面表格逐个对；看到错了直接改下面，总额会自动重算。</p>
         </div>
+
         <div class="table-scroll">
           <table class="account-table" id="accountTable"></table>
         </div>
@@ -75,55 +86,23 @@
 
       <div class="kpis" id="kpis"></div>
 
-      <div class="card">
+      <div class="card" id="rankCard">
         <div class="card__head">
-          <h2>等级分布</h2>
-          <span class="badge" id="gradeTotalBadge">合计 0 扎</span>
-        </div>
-        <div class="bars" id="gradeBars"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h2>颜色小计</h2>
-          <span class="badge" id="colorTotalBadge">合计 0 扎</span>
-        </div>
-        <div class="bars" id="colorBars"></div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h2>颜色 × 等级</h2>
-          <span class="badge">单位：扎</span>
-        </div>
-        <div class="table-scroll">
-          <table class="matrix" id="matrixTable"></table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card__head">
-          <h2>总榜</h2>
+          <h2>总榜 · 按颜色</h2>
           <div class="seg" id="sortSeg" role="group" aria-label="排序方式">
             <button type="button" class="seg__btn is-on" data-sort="qty">按销量</button>
-            <button type="button" class="seg__btn" data-sort="grade">按等级</button>
-            <button type="button" class="seg__btn" data-sort="color">按颜色</button>
+            <button type="button" class="seg__btn" data-sort="color">按色号</button>
           </div>
         </div>
+        <p class="card__hint">点颜色那一行，展开看这个颜色的 A / B / C 级各卖了多少。</p>
         <div class="table-scroll">
-          <table class="total-table" id="totalTable"></table>
+          <table class="total-table total-table--acc" id="totalTable"></table>
         </div>
       </div>
 
       <p class="foot-note">数据只保存在这台设备的浏览器里，不会上传到任何服务器。</p>
     </section>
   </main>
-
-  <div class="lightbox" id="lightbox" hidden>
-    <button type="button" class="lightbox__close" id="lightboxClose" aria-label="关闭">✕</button>
-    <div class="lightbox__scroll"><img id="lightboxImg" alt="销售统计原图"></div>
-    <p class="lightbox__tip">可上下滑动查看整张图，双指放大看细节</p>
-  </div>
 
   <script src="assets/js/parse.js"></script>
   <script src="assets/js/demo-data.js"></script>
