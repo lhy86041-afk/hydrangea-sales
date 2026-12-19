@@ -106,20 +106,42 @@
     return Math.abs(box[2][1] - box[0][1]) || 20;
   }
 
+  function cleanLabel(s) {
+    return String(s || '')
+      .replace(/\s+/g, '')
+      .replace(/[·•・.。,，、:：_|｜\-—+]/g, '')
+      .replace(/绣球/g, '');
+  }
+
+  /* 解析一行标签，并把色名强制吸附到词库（颜色 × 等级只有 20×3 种合法组合，
+     识别结果落到词库外的都会被拉回最近的一格，或标为待人工确认）*/
   function parseLabel(text) {
-    var s = String(text || '').replace(/\s+/g, '');
-    var m = s.match(/([\u4e00-\u9fa5·•・.]{1,6}?)([ABC])\s*[级級汲极]/);
-    var color = '';
+    var s = cleanLabel(text);
     var grade = '';
+    var colorRaw = s;
+
+    var m = s.match(/([ABC])[级級汲极]/) || s.match(/([ABC])/);
     if (m) {
-      color = global.SaleParse.resolveColor(m[1]);
-      grade = m[2];
+      grade = m[1];
+      colorRaw = s.slice(0, m.index);
     } else {
-      var g = s.match(/([ABC])\s*[级級汲极]/);
-      if (g) grade = g[1];
+      // 等级字母被读成数字的常见情形：A→4、B→8、C→6
+      var md = s.match(/([4689])[级級汲极]/);
+      if (md) {
+        grade = { '4': 'A', '8': 'B', '6': 'C', '9': 'C' }[md[1]];
+        colorRaw = s.slice(0, md.index);
+      }
     }
-    var tail = s.match(/(\d{1,4})\s*$/);
-    return { color: color, grade: grade, qty: tail ? parseInt(tail[1], 10) : null };
+    colorRaw = colorRaw.replace(/[级級汲极]/g, '');
+
+    var mc = global.SaleParse.matchColor(colorRaw);
+    var tail = s.match(/(\d{1,4})$/);
+    return {
+      color: mc.color || '',
+      grade: grade,
+      qty: tail ? parseInt(tail[1], 10) : null,
+      colorScore: mc.score
+    };
   }
 
   function recognize(file, onProgress, onStatus) {
@@ -138,12 +160,19 @@
 
         return ocr.detect(leftImg).then(function (resL) {
           var labels = (resL.texts || []).filter(function (t) {
-            return /[ABC]\s*[级級汲极]/.test(String(t.text || ''));
+            var raw = String(t.text || '');
+            if (/品种|等级|销售|数量|搜索|今日|合计/.test(raw)) return false;
+            return /[ABC]/.test(raw) || /绣球/.test(raw);
           }).map(function (t) {
-            return { raw: t.text, info: parseLabel(t.text), y: yCenter(t.box), h: boxHeight(t.box) };
+            var info = parseLabel(t.text);
+            return { raw: t.text, info: info, y: yCenter(t.box), h: boxHeight(t.box) };
+          }).filter(function (l) {
+            return l.info.color || l.info.grade;
           });
 
           if (!labels.length) return [];
+
+          labels.sort(function (a, b) { return a.y - b.y; });
 
           if (global.OCR_DEBUG) global.__OCR_LABELS = labels;
 
@@ -152,29 +181,17 @@
 
           // 第一轮：全部行紧凑拼接
           return runNumberPass(ocr, canvas, labels, {}).then(function (qtys) {
-            var variants = [
-              { targetH: 96, gap: 40, cellH: 130 },
-              { targetH: 68, gap: 34, cellH: 108, padX: 0.62 }
-            ];
-
-            function attempt(k) {
-              var missing = [];
-              labels.forEach(function (l, i) { if (qtys[i] == null) missing.push(i); });
-              if (!missing.length || k >= variants.length) return finalize(labels, qtys);
-
-              step(0.75 + 0.08 * k);
-              if (onStatus) onStatus('补识别 ' + missing.length + ' 行…');
-
-              var subLabels = missing.map(function (i) { return labels[i]; });
-              return runNumberPass(ocr, canvas, subLabels, variants[k]).then(function (qtys2) {
-                missing.forEach(function (idx, j) {
-                  if (qtys2[j] != null) qtys[idx] = qtys2[j];
-                });
-                return attempt(k + 1);
+            var guessed = [];
+            // 第二轮：整体重排一次
+            return runNumberPass(ocr, canvas, labels, { targetH: 96, gap: 40, cellH: 130 }).then(function (qtys2) {
+              labels.forEach(function (l, i) {
+                if (qtys[i] == null && qtys2[i] != null) qtys[i] = qtys2[i];
               });
-            }
-
-            return attempt(0);
+              // 第三轮：逐行单独补识别（缺哪行就只裁哪行，换 3 种尺度）
+              return fillMissingRows(ocr, canvas, labels, qtys, onStatus, step, guessed).then(function () {
+                return finalize(labels, qtys, guessed);
+              });
+            });
           });
         });
       });
@@ -184,17 +201,211 @@
     });
   }
 
-  function finalize(labels, qtys) {
+  /* 缺数字的行逐行单独重试：一行一张图，换三种尺度，读到就停
+     逐行裁的好处是彻底避免多行拼图里的相互干扰 */
+  function fillMissingRows(ocr, canvas, labels, qtys, onStatus, step, guessed) {
+    guessed = guessed || [];
+    var missing = [];
+    labels.forEach(function (l, i) { if (qtys[i] == null) missing.push(i); });
+    if (!missing.length) return Promise.resolve(qtys);
+
+    var variants = [
+      { targetH: 120, cellH: 168, cellW: 190, gap: 30, padX: 0.5 },
+      { targetH: 120, cellH: 168, cellW: 190, gap: 30, padX: 0.5, binarize: true, thr: 200 },
+      { targetH: 150, cellH: 200, cellW: 230, gap: 34, padX: 0.7, raw: true, binarize: true, thr: 210 },
+      { targetH: 80, cellH: 120, cellW: 150, gap: 24, padX: 0.3 },
+      { targetH: 150, cellH: 200, cellW: 230, gap: 34, padX: 0.7, raw: true }
+    ];
+
+    var k = 0;
+    function next() {
+      if (k >= missing.length) return Promise.resolve(qtys);
+      var idx = missing[k];
+      var v = 0;
+      step(Math.min(0.96, 0.78 + 0.05 * k));
+      if (onStatus) onStatus('补识别第 ' + (k + 1) + '/' + missing.length + ' 行…');
+      function tryVariant() {
+        if (v >= variants.length) {
+          // 全部尺度都失败：用字形比对兜底读个位数
+          var tpl = null;
+          try { tpl = templateRead(canvas, labels[idx]); } catch (e) { tpl = null; }
+          if (tpl) {
+            qtys[idx] = tpl.digit;
+            if (!tpl.confident && guessed.indexOf(idx) < 0) guessed.push(idx);
+            k++;
+            return next();
+          }
+          k++;
+          return next();
+        }
+        var opt = variants[v++];
+        return runNumberPass(ocr, canvas, [labels[idx]], opt).then(function (r) {
+          if (r[0] != null) { qtys[idx] = r[0]; k++; return next(); }
+          return tryVariant();
+        });
+      }
+      return tryVariant();
+    }
+    return next();
+  }
+
+  /* ---------- 数字模板兜底 ----------
+     个别细笔画数字会被识别模型读成 00 / 6 之类的错值。
+     这里直接用「字形比对」：把该格墨迹归一化后，与 0-9 渲染模板做重叠率比较 */
+  var TPL = null;
+  var GW = 32, GH = 48;
+
+  function maskFrom(data, w, h, thr) {
+    var m = new Uint8Array(w * h);
+    for (var i = 0; i < w * h; i++) {
+      var p = i * 4;
+      var lum = (data[p] * 299 + data[p + 1] * 587 + data[p + 2] * 114) / 1000;
+      m[i] = lum < (thr || 190) ? 1 : 0;
+    }
+    return m;
+  }
+
+  function bboxOf(mask, w, h) {
+    var x0 = w, y0 = h, x1 = -1, y1 = -1, ink = 0;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        if (mask[y * w + x]) {
+          ink++;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 < 0) return null;
+    return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0 + 1, h: y1 - y0 + 1, ink: ink };
+  }
+
+  /* 把二值字形等比缩放、居中到 GW×GH 的规范网格 */
+  function normalizeMask(mask, w, h, bb) {
+    var out = new Uint8Array(GW * GH);
+    var targetH = GH - 4;
+    var scale = targetH / bb.h;
+    var gw = Math.max(1, Math.round(bb.w * scale));
+    if (gw > GW - 2) { gw = GW - 2; scale = gw / bb.w; }
+    var gh = Math.max(1, Math.round(bb.h * scale));
+    var ox = Math.round((GW - gw) / 2);
+    var oy = Math.round((GH - gh) / 2);
+    for (var y = 0; y < gh; y++) {
+      var sy = bb.y0 + Math.min(bb.h - 1, Math.floor(y / scale));
+      for (var x = 0; x < gw; x++) {
+        var sx = bb.x0 + Math.min(bb.w - 1, Math.floor(x / scale));
+        if (mask[sy * w + sx]) out[(oy + y) * GW + (ox + x)] = 1;
+      }
+    }
+    return out;
+  }
+
+  function templates() {
+    if (TPL) return TPL;
+    var cv = document.createElement('canvas');
+    cv.width = GW;
+    cv.height = GH;
+    var c = cv.getContext('2d', { willReadFrequently: true });
+    TPL = [];
+    for (var d = 0; d <= 9; d++) {
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, 0, GW, GH);
+      c.fillStyle = '#000000';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = 'bold 40px Arial, Helvetica, sans-serif';
+      c.fillText(String(d), GW / 2, GH / 2 + 1);
+      var img = c.getImageData(0, 0, GW, GH).data;
+      var mask = maskFrom(img, GW, GH, 128);
+      var bb = bboxOf(mask, GW, GH);
+      TPL.push(bb ? normalizeMask(mask, GW, GH, bb) : mask);
+    }
+    return TPL;
+  }
+
+  function similarity(a, b) {
+    var inter = 0, uni = 0;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] && b[i]) inter++;
+      if (a[i] || b[i]) uni++;
+    }
+    return uni ? inter / uni : 0;
+  }
+
+  /* 膨胀一格：细笔画字与粗体模板做比对时，容差更大、分数更稳 */
+  function dilate(mask) {
+    var out = new Uint8Array(GW * GH);
+    for (var y = 0; y < GH; y++) {
+      for (var x = 0; x < GW; x++) {
+        var i = y * GW + x;
+        if (!mask[i]) continue;
+        for (var dy = -1; dy <= 1; dy++) {
+          for (var dx = -1; dx <= 1; dx++) {
+            var ny = y + dy, nx = x + dx;
+            if (ny >= 0 && ny < GH && nx >= 0 && nx < GW) out[ny * GW + nx] = 1;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /* 对单行数量格做字形比对，返回 {digit, score} */
+  function templateRead(canvas, label, opts) {
+    var W = canvas.width, H = canvas.height;
+    var ctx0 = canvas.getContext('2d', { willReadFrequently: true });
+    var rowH = Math.max(label.h * 2.2, 46);
+    var regX0 = Math.round(W * 0.5);
+    var regX1 = Math.min(W, Math.round(W * 0.995));
+    var regY0 = Math.max(0, Math.round(label.y - rowH / 2));
+    var regY1 = Math.min(H, Math.round(label.y + rowH / 2));
+    if (regX1 - regX0 < 6 || regY1 - regY0 < 8) return null;
+
+    var frame;
+    try { frame = ctx0.getImageData(regX0, regY0, regX1 - regX0, regY1 - regY0); } catch (e) { return null; }
+    var mask = maskFrom(frame.data, frame.width, frame.height, 195);
+    var bb = bboxOf(mask, frame.width, frame.height);
+    if (!bb || bb.ink < 20) return null;
+    // 只处理「单字形」：宽高比接近方形的个位数
+    var ratio = bb.w / bb.h;
+    if (ratio > 0.95 || ratio < 0.25) return null;
+
+    var probe = dilate(normalizeMask(mask, frame.width, frame.height, bb));
+    var tpls = templates();
+    var best = -1, bestIdx = -1, second = -1;
+    for (var i = 0; i < tpls.length; i++) {
+      var s = similarity(probe, dilate(tpls[i]));
+      if (s > best) { second = best; best = s; bestIdx = i; }
+      else if (s > second) { second = s; }
+    }
+    if (global.OCR_DEBUG) {
+      (global.__OCR_TPL = global.__OCR_TPL || []).push({
+        label: (label.info.color || '?') + label.info.grade,
+        best: bestIdx, score: +best.toFixed(3), second: +second.toFixed(3),
+        ratio: +ratio.toFixed(2), ink: bb.ink, bw: bb.w, bh: bb.h
+      });
+    }
+    if (best < 0.38 || best - second < 0.02) return null;
+    var confident = best >= 0.6 && best - second >= 0.08;
+    return { digit: bestIdx, score: best, confident: confident };
+  }
+
+  function finalize(labels, qtys, guessed) {
     var rows = [];
+    guessed = guessed || [];
     labels.forEach(function (l, i) {
       var qty = qtys[i];
       if (qty == null && l.info.qty != null) qty = l.info.qty;
       var resolved = qty != null && !isNaN(qty);
+      var color = l.info.color || '未识别';
       rows.push({
-        color: l.info.color || '未识别',
+        color: color,
         grade: l.info.grade,
         qty: resolved ? qty : 0,
-        unresolved: !resolved
+        // 数量没读到、色名没落进词库、或靠字形猜出来的，都标出来让人确认
+        unresolved: !resolved || color === '未识别' || guessed.indexOf(i) > -1
       });
     });
     return rows;
@@ -203,7 +414,15 @@
   function runNumberPass(ocr, canvas, labels, opts) {
     var strip = buildNumberStrip(canvas, labels, opts);
     if (!labels.length) return Promise.resolve([]);
+    if (opts && opts.binarize) strip.image.data = binarizeCanvas(strip.canvas, opts.thr || 200);
     return ocr.detect(strip.image).then(function (res) {
+      if (global.OCR_DEBUG) {
+        (global.__OCR_PASSES = global.__OCR_PASSES || []).push({
+          opt: JSON.stringify(opts || {}),
+          labels: labels.map(function (l) { return (l.info.color || '?') + l.info.grade; }),
+          texts: (res.texts || []).map(function (t) { return t.text + '@' + Math.round(yCenter(t.box)); })
+        });
+      }
       if (global.OCR_DEBUG) {
         global.__OCR_LAST = {
           texts: (res.texts || []).map(function (t) {
@@ -263,6 +482,16 @@
       var fw = frame.width;
       var fh = frame.height;
 
+      if (opts.raw) {
+        // 不做墨迹紧致裁剪，整条行带等比放大（应对细笔画数字被阈值切断）
+        var scaleR = TARGET_H / fh;
+        var dwR = Math.min(CELL_W - 8, Math.round(fw * scaleR));
+        var dhR = Math.round(fh * scaleR);
+        ctx.drawImage(canvas, regX0, regY0, fw, fh,
+          Math.round((CELL_W - dwR) / 2), cellTop + Math.round((CELL_H - dhR) / 2), dwR, dhR);
+        return;
+      }
+
       var minX = fw, maxX = -1, minY = fh, maxY = -1, ink = 0;
       var hist = new Array(16).fill(0);
       for (var y = 0; y < fh; y++) {
@@ -304,6 +533,20 @@
       slots: slots,
       canvas: cv
     };
+  }
+
+  /* 二值化：把浅灰细笔画压成纯黑、底色刷白，细体数字（如 8）更容易被认对 */
+  function binarizeCanvas(cv, thr) {
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    var img = ctx.getImageData(0, 0, cv.width, cv.height);
+    var d = img.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var lum = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000;
+      var v = lum < (thr || 200) ? 0 : 255;
+      d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return ctx.getImageData(0, 0, cv.width, cv.height).data;
   }
 
   function readSlots(texts, slots) {

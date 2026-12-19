@@ -66,4 +66,4 @@ https://<用户名>.github.io/<仓库名>/
 
 - **封面文案**：`index.html` 里的 `hero__eyebrow`、`hero__title`、`hero__sub`、按钮文字 `cta__label`。
 - **封面背景**：`assets/css/landing.css` 顶部的 `.nebula--a/b/c` 渐变色，或把 `index.html` 的 `<canvas id="cosmos">` 换成一张图片。
-- **颜色词表**：`assets/js/parse.js` 里的 `COLORS`，新增花材颜色时在这里加词，识别与汇总都会跟着认。
+- **颜色词表**：`assets/js/parse.js` 里的 `COLORS`，当前是官方 13 色：浅粉色 / 深粉色 / 海粉色 / 天粉色 / 海粉紫 / 浅蓝色 / 深蓝色 / 海蓝色 / 天蓝色 / 海蓝紫 / 浅紫色 / 紫色 / 白色，等级只有 A / B / C。识别结果必须落进这 39 种组合，落不进来的会标成「未识别」让你手选——要加新颜色，在这里加词即可。

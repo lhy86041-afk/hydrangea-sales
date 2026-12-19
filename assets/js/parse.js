@@ -5,12 +5,15 @@
 (function (global) {
   'use strict';
 
+  /* 官方词库：13 种颜色 × 3 个等级。识别结果只允许落在这 39 种组合里，
+     落不进来的一律标「未识别」交给人工确认，绝不猜 */
   var COLORS = [
-    '海蓝色', '浅蓝色', '深蓝色', '天蓝色', '蓝色',
-    '海蓝紫', '海粉紫', '浅紫色', '深紫色', '紫色',
-    '浅粉色', '深粉色', '天粉色', '粉色',
-    '白色', '红色', '香槟色', '咖啡色', '复古色', '混色'
+    '浅粉色', '深粉色', '海粉色', '天粉色', '海粉紫',
+    '浅蓝色', '深蓝色', '海蓝色', '天蓝色', '海蓝紫',
+    '浅紫色', '紫色', '白色'
   ];
+
+  var GRADES = ['A', 'B', 'C'];
 
   var GRADE_RE = /([ABC])\s*[级級汲极]\s*[^\d]{0,4}?(\d{1,4})/;
 
@@ -30,31 +33,62 @@
       .trim();
   }
 
-  /* 颜色归一：去掉“绣球”“·”等前缀，再向已知色名靠拢 */
-  function resolveColor(raw) {
+  /* 编辑距离：衡量 OCR 文字与词库色名的接近程度 */
+  function lev(a, b) {
+    var m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    var prev = new Array(n + 1), cur = new Array(n + 1), i, j, t;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        var cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      }
+      t = prev; prev = cur; cur = t;
+    }
+    return prev[n];
+  }
+
+  /* 词库约束匹配：把一个可能读错的色名，吸附到最接近的合法色名
+     返回 {color, score, exact}；太模糊或几个候选打平，就返回空串交给用户手选 */
+  function matchColor(raw) {
     var s = (raw || '')
-      .replace(/[·•・.。,，、:：_\-—+\s]/g, '')
-      .replace(/^绣?球?/, '')
+      .replace(/[·•・.。,，、:：_\-—+\s|｜()（）]/g, '')
+      .replace(/绣球/g, '')
+      .replace(/[级級汲极]/g, '')
       .trim();
+    if (!s) return { color: '', score: 0, exact: false };
+    if (COLORS.indexOf(s) > -1) return { color: s, score: 1, exact: true };
 
-    if (!s) return '';
-    if (COLORS.indexOf(s) > -1) return s;
-
-    // 包含关系：截取已知色名
-    var best = '';
+    var best = { color: '', score: -1, exact: false };
+    var second = -1;
     for (var i = 0; i < COLORS.length; i++) {
       var c = COLORS[i];
-      if (s.indexOf(c) > -1 && c.length > best.length) best = c;
+      var d = lev(s, c);
+      var sc = 1 - d / Math.max(s.length, c.length);
+      // 长度差超过 1 的直接降权（避免两字糊成三字）
+      if (Math.abs(s.length - c.length) > 1) sc -= 0.2;
+      if (sc > best.score) {
+        second = best.score;
+        best = { color: c, score: sc, exact: false };
+      } else if (sc > second) {
+        second = sc;
+      }
     }
-    if (best) return best;
-
-    // 后缀匹配（如“球海蓝色” -> “海蓝色”）
-    for (var j = 0; j < COLORS.length; j++) {
-      var c2 = COLORS[j];
-      if (s.length >= c2.length && s.slice(-c2.length) === c2) return c2;
-      if (s.length >= c2.length && s.slice(0, c2.length) === c2) return c2;
+    // 只读到公共后缀（“粉色”“蓝色”）时会有多个候选打平 —— 宁可标未识别，也不瞎猜
+    if (best.score < 0.6 || best.score - second < 0.05) {
+      return { color: '', score: best.score, exact: false, ambiguous: true };
     }
+    return best;
+  }
 
+  /* 颜色归一：去掉“绣球”“·”等前缀，再向已知色名靠拢 */
+  function resolveColor(raw) {
+    var mc = matchColor(raw);
+    if (mc.color) return mc.color;
+    var s = (raw || '').replace(/[·•・.。,，、:：_\-—+\s]/g, '').trim();
     return s.slice(-4);
   }
 
@@ -222,6 +256,8 @@
     parseBlocks: parseBlocks,
     parseLine: parseLine,
     aggregate: aggregate,
-    resolveColor: resolveColor
+    resolveColor: resolveColor,
+    matchColor: matchColor,
+    lev: lev
   };
 })(window);

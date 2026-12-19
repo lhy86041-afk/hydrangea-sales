@@ -371,7 +371,10 @@
 
     var rows = acc.rows.slice().sort(function (a, b) { return (b.qty || 0) - (a.qty || 0); });
 
-    var html = '<thead><tr><th>品种</th><th style="width:74px">等级</th><th style="width:90px">数量(扎)</th><th style="width:38px"></th></tr></thead><tbody>';
+    var html = '<datalist id="colorList">' + SaleParse.COLORS.map(function (c) {
+      return '<option value="' + c + '"></option>';
+    }).join('') + '</datalist>';
+    html += '<thead><tr><th>品种</th><th style="width:74px">等级</th><th style="width:90px">数量(扎)</th><th style="width:38px"></th></tr></thead><tbody>';
 
     if (!rows.length) {
       html += '<tr><td colspan="4" class="muted" style="padding:16px;text-align:center">「' + esc(acc.name) + '」还没有数据</td></tr>';
@@ -379,7 +382,8 @@
       rows.forEach(function (r) {
         var idx = acc.rows.indexOf(r);
         html += '<tr>' +
-          '<td><input class="cell cell--name" data-idx="' + idx + '" data-field="color" value="' + esc(r.color) + '" maxlength="8"></td>' +
+          '<td><input class="cell cell--name' + (r.color === '未识别' ? ' is-todo' : '') + '" list="colorList" data-idx="' + idx + '" data-field="color" value="' + esc(r.color) + '" maxlength="8"' +
+            (r.color === '未识别' ? ' title="色名没落进词库，点一下从列表里选"' : '') + '></td>' +
           '<td><select class="cell" data-idx="' + idx + '" data-field="grade">' +
             ['A', 'B', 'C'].map(function (g) {
               return '<option value="' + g + '"' + (r.grade === g ? ' selected' : '') + '>' + g + '</option>';
@@ -387,7 +391,7 @@
           '</select></td>' +
           '<td><input class="cell' + (r.unresolved ? ' is-todo' : '') + '" inputmode="numeric" type="number" min="0" step="1" ' +
             'data-idx="' + idx + '" data-field="qty" value="' + clampNum(r.qty) + '"' +
-            (r.unresolved ? ' title="这一行数量没认出来，请手动填写"' : '') + '></td>' +
+            (r.unresolved ? ' title="这个数字机器没把握，请核对一下"' : '') + '></td>' +
           '<td><button type="button" class="row-del" data-del="' + idx + '" aria-label="删除">×</button></td>' +
         '</tr>';
       });
@@ -414,7 +418,18 @@
             input.removeAttribute('title');
           }
         } else if (f === 'grade') row.grade = input.value;
-        else row.color = input.value.trim() || row.color;
+        else {
+          row.color = (input.value || '').trim() || row.color;
+          // 从「未识别」改成合法色名后，去掉黄色提醒
+          var known = SaleParse.COLORS.indexOf(row.color) > -1;
+          if (known) {
+            input.classList.remove('is-todo');
+            input.removeAttribute('title');
+            if (row.unresolved) row.unresolved = false;
+          } else {
+            input.classList.add('is-todo');
+          }
+        }
 
         save();
         currentAgg = SaleParse.aggregate(state.accounts);
@@ -532,7 +547,7 @@
         msgs.push('没能识别出数据：' + failed.join('、') + '。可以换一张更清晰、只保留列表区域的截图再试。');
       }
       if (pending.length) {
-        msgs.push(pending.join('、') + ' 的数量没读取到，已记为 0 并标成黄色，点一下就能改。');
+        msgs.push(pending.join('、') + ' 有格子标成了黄色：那是机器没把握的数字（可能填了估值），点进去核对一下就能定稿。');
       }
       notice(msgs.join(' '));
     });
