@@ -25,9 +25,9 @@
     c.width = c.height = size;
     var g = c.getContext('2d');
     var grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    grd.addColorStop(0, 'rgba(190, 210, 255, 0.85)');
-    grd.addColorStop(0.35, 'rgba(140, 160, 255, 0.28)');
-    grd.addColorStop(1, 'rgba(120, 140, 255, 0)');
+    grd.addColorStop(0, 'rgba(255, 234, 242, 0.85)');
+    grd.addColorStop(0.35, 'rgba(255, 186, 214, 0.26)');
+    grd.addColorStop(1, 'rgba(240, 170, 205, 0)');
     g.fillStyle = grd;
     g.fillRect(0, 0, size, size);
     return c;
@@ -78,9 +78,9 @@
   }
 
   function colorOf(star, alpha) {
-    if (star.hue === 'rose') return 'rgba(255, 190, 220, ' + alpha + ')';
-    if (star.hue === 'cyan') return 'rgba(180, 235, 255, ' + alpha + ')';
-    return 'rgba(235, 240, 255, ' + alpha + ')';
+    if (star.hue === 'rose') return 'rgba(255, 178, 208, ' + alpha + ')';
+    if (star.hue === 'cyan') return 'rgba(196, 214, 255, ' + alpha + ')';
+    return 'rgba(255, 246, 250, ' + alpha + ')';
   }
 
   function spawnShooter() {
@@ -136,8 +136,8 @@
         var dy = pts[a].y - pts[b].y;
         var dist2 = dx * dx + dy * dy;
         if (dist2 > maxDist2) continue;
-        var alpha = (1 - dist2 / maxDist2) * 0.16;
-        ctx.strokeStyle = 'rgba(150, 175, 255, ' + alpha.toFixed(3) + ')';
+        var alpha = (1 - dist2 / maxDist2) * 0.11;
+        ctx.strokeStyle = 'rgba(255, 200, 222, ' + alpha.toFixed(3) + ')';
         ctx.beginPath();
         ctx.moveTo(pts[a].x, pts[a].y);
         ctx.lineTo(pts[b].x, pts[b].y);
@@ -182,9 +182,9 @@
       var tailX = sh.x - sh.vx * (sh.len / 8);
       var tailY = sh.y - sh.vy * (sh.len / 8);
       var grad = ctx.createLinearGradient(sh.x, sh.y, tailX, tailY);
-      grad.addColorStop(0, 'rgba(255, 255, 255, ' + (fade * 0.9).toFixed(3) + ')');
-      grad.addColorStop(0.5, 'rgba(200, 215, 255, ' + (fade * 0.28).toFixed(3) + ')');
-      grad.addColorStop(1, 'rgba(190, 205, 255, 0)');
+      grad.addColorStop(0, 'rgba(255, 255, 255, ' + (fade * 0.85).toFixed(3) + ')');
+      grad.addColorStop(0.5, 'rgba(255, 205, 226, ' + (fade * 0.24).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(255, 200, 222, 0)');
       ctx.strokeStyle = grad;
       ctx.lineWidth = 1.4;
       ctx.lineCap = 'round';

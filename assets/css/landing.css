@@ -1,5 +1,5 @@
 /* ============================================================
-   landing.css — 封面页：宇宙 · 星云 · 粒子
+   landing.css — 封面页：花艺静物 · 花瓣光斑 · 落英粒子
    ============================================================ */
 body.landing {
   position: relative;
@@ -9,14 +9,41 @@ body.landing {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background:
-    radial-gradient(120% 80% at 50% 8%, #131a3d 0%, rgba(9, 11, 24, 0) 58%),
-    radial-gradient(90% 70% at 80% 90%, #1a1030 0%, rgba(8, 9, 18, 0) 60%),
-    linear-gradient(180deg, #070812 0%, #05060d 46%, #04040a 100%);
+  background: #0a0710;
 }
 
-/* ---------- 星空层 ---------- */
-.sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+/* ---------- 花艺背景图 ---------- */
+.bloom {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+.bloom img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 42%;
+  transform: scale(1.06);
+  filter: brightness(0.94) saturate(1.06);
+  animation: bloom-in 2.4s cubic-bezier(0.16, 1, 0.3, 1) both, bloom-drift 26s ease-in-out 2.4s infinite alternate;
+}
+/* 压暗 + 中心加一层柔雾，保证白色文字压得住 */
+.bloom::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(66% 46% at 50% 44%, rgba(9, 5, 13, 0.74) 0%, rgba(9, 5, 13, 0.5) 42%, rgba(9, 5, 13, 0) 78%),
+    linear-gradient(180deg, rgba(8, 5, 12, 0.68) 0%, rgba(8, 5, 12, 0.2) 32%, rgba(8, 5, 12, 0.46) 68%, rgba(6, 4, 10, 0.9) 100%);
+}
+@keyframes bloom-in { from { opacity: 0; transform: scale(1.16); } to { opacity: 1; } }
+@keyframes bloom-drift { to { transform: scale(1.12) translate3d(-1.2%, -1%, 0); } }
+
+/* ---------- 光与粒子层 ---------- */
+.sky { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
 
 #cosmos {
   position: absolute;
@@ -29,75 +56,49 @@ body.landing {
 .nebula {
   position: absolute;
   border-radius: 50%;
-  filter: blur(64px);
-  opacity: 0.55;
+  filter: blur(70px);
+  opacity: 0.4;
   will-change: transform;
+  mix-blend-mode: screen;
 }
 .nebula--a {
-  width: 62vmax; height: 62vmax;
-  left: -22vmax; top: -24vmax;
-  background: radial-gradient(circle at 50% 50%, rgba(103, 92, 255, 0.55), rgba(103, 92, 255, 0) 66%);
-  animation: drift-a 26s ease-in-out infinite alternate;
+  width: 58vmax; height: 58vmax;
+  left: -24vmax; top: -22vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 150, 195, 0.42), rgba(255, 150, 195, 0) 66%);
+  animation: drift-a 28s ease-in-out infinite alternate;
 }
 .nebula--b {
-  width: 54vmax; height: 54vmax;
-  right: -20vmax; bottom: -20vmax;
-  background: radial-gradient(circle at 50% 50%, rgba(74, 214, 255, 0.36), rgba(74, 214, 255, 0) 66%);
-  animation: drift-b 32s ease-in-out infinite alternate;
+  width: 52vmax; height: 52vmax;
+  right: -22vmax; bottom: -20vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(150, 190, 255, 0.34), rgba(150, 190, 255, 0) 66%);
+  animation: drift-b 34s ease-in-out infinite alternate;
 }
 .nebula--c {
-  width: 40vmax; height: 40vmax;
-  right: 6vmax; top: 4vmax;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 138, 205, 0.3), rgba(255, 138, 205, 0) 68%);
-  animation: drift-c 22s ease-in-out infinite alternate;
+  width: 38vmax; height: 38vmax;
+  right: 4vmax; top: 2vmax;
+  background: radial-gradient(circle at 50% 50%, rgba(198, 160, 255, 0.3), rgba(198, 160, 255, 0) 68%);
+  animation: drift-c 24s ease-in-out infinite alternate;
 }
 @keyframes drift-a { to { transform: translate3d(6vmax, 4vmax, 0) scale(1.12); } }
 @keyframes drift-b { to { transform: translate3d(-5vmax, -4vmax, 0) scale(1.08); } }
 @keyframes drift-c { to { transform: translate3d(-3vmax, 5vmax, 0) scale(0.92); } }
 
-/* ---------- 星系轨道 ---------- */
-.system {
+/* 标题背后的柔光（花瓣反光的感觉） */
+.halo {
   position: fixed;
-  z-index: 1;
-  width: min(150vmin, 1080px);
-  height: min(150vmin, 1080px);
+  z-index: 2;
   left: 50%;
-  top: 50%;
+  top: 48%;
+  width: min(120vmin, 760px);
+  height: min(120vmin, 760px);
   transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 186, 214, 0.16), rgba(198, 170, 255, 0.07) 42%, rgba(0, 0, 0, 0) 68%);
+  filter: blur(10px);
   pointer-events: none;
-  opacity: 0.75;
+  animation: halo-breathe 9s ease-in-out infinite;
 }
-.ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(160, 180, 255, 0.1);
-}
-.ring--1 { inset: 0; transform: rotateX(74deg) rotateZ(8deg); }
-.ring--2 { inset: 12%; border-color: rgba(180, 160, 255, 0.09); transform: rotateX(68deg) rotateZ(-22deg); }
-.ring--3 { inset: 26%; border-color: rgba(120, 220, 255, 0.09); transform: rotateX(80deg) rotateZ(34deg); }
-.ring--2::before,
-.ring--3::before {
-  content: "";
-  position: absolute;
-  width: 5px; height: 5px;
-  border-radius: 50%;
-  background: #cfe3ff;
-  box-shadow: 0 0 12px 3px rgba(180, 210, 255, 0.85);
-}
-.ring--2::before { top: -3px; left: 30%; animation: orbit-glow 7s ease-in-out infinite; }
-.ring--3::before { bottom: -2px; right: 26%; animation: orbit-glow 9s ease-in-out infinite reverse; background: #ffd7ef; box-shadow: 0 0 12px 3px rgba(255, 180, 225, 0.8); }
-@keyframes orbit-glow { 50% { opacity: 0.25; } }
-
-.core {
-  position: absolute;
-  left: 50%; top: 50%;
-  width: 46vmin; height: 46vmin;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(139, 123, 255, 0.22), rgba(74, 214, 255, 0.06) 45%, rgba(0, 0, 0, 0) 70%);
-  filter: blur(6px);
-}
+@keyframes halo-breathe { 50% { opacity: 0.62; transform: translate(-50%, -50%) scale(1.08); } }
 
 /* ---------- 文案 ---------- */
 .hero {
@@ -110,37 +111,48 @@ body.landing {
 }
 
 .hero__eyebrow {
-  font-size: 10.5px;
-  letter-spacing: 0.34em;
-  color: rgba(198, 210, 255, 0.62);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 16px;
   margin-bottom: 22px;
-  text-transform: uppercase;
+  border: 1px solid rgba(255, 205, 225, 0.24);
+  border-radius: 999px;
+  background: rgba(20, 12, 22, 0.32);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: rgba(255, 226, 238, 0.82);
 }
+.hero__eyebrow .sep { color: rgba(255, 170, 205, 0.75); }
 
 .hero__title {
-  font-size: clamp(2.15rem, 8.4vw, 3.3rem);
-  line-height: 1.24;
-  font-weight: 300;
-  letter-spacing: 0.06em;
-  background: linear-gradient(178deg, #ffffff 8%, #dfe6ff 46%, #a9b6ff 92%);
+  font-family: "Songti SC", "STSong", "SimSun", "Noto Serif SC", serif;
+  font-size: clamp(2.9rem, 12vw, 4.3rem);
+  line-height: 1.16;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  background: linear-gradient(176deg, #ffffff 12%, #ffe9f2 54%, #f0c3da 96%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 8px 34px rgba(120, 130, 255, 0.35));
+  filter: drop-shadow(0 10px 40px rgba(226, 122, 168, 0.34));
 }
 .hero__title .dot {
   display: inline-block;
   margin: 0 0.12em;
-  color: rgba(255, 175, 220, 0.9);
-  -webkit-text-fill-color: rgba(255, 175, 220, 0.9);
-  transform: translateY(-0.06em);
+  color: rgba(255, 175, 210, 0.9);
+  -webkit-text-fill-color: rgba(255, 175, 210, 0.9);
 }
 
 .hero__sub {
-  margin-top: 18px;
+  margin-top: 20px;
   font-size: 13.5px;
   letter-spacing: 0.16em;
-  color: var(--ink-dim);
+  color: rgba(255, 232, 240, 0.62);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.7);
 }
 
 /* ---------- 按钮 ---------- */
@@ -149,14 +161,14 @@ body.landing {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin-top: 40px;
+  margin-top: 42px;
   padding: 15px 30px;
   border-radius: 999px;
-  border: 1px solid rgba(200, 210, 255, 0.46);
+  border: 1px solid rgba(255, 214, 232, 0.5);
   background:
-    linear-gradient(120deg, rgba(126, 110, 255, 0.52), rgba(74, 214, 255, 0.28)),
-    rgba(10, 12, 26, 0.55);
-  color: #ffffff;
+    linear-gradient(120deg, rgba(236, 120, 168, 0.6), rgba(158, 132, 255, 0.34)),
+    rgba(20, 10, 18, 0.42);
+  color: #fff;
   font-size: 15.5px;
   font-weight: 500;
   letter-spacing: 0.12em;
@@ -165,8 +177,8 @@ body.landing {
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 18px 44px -20px rgba(139, 123, 255, 0.9);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 18px 44px -20px rgba(236, 120, 168, 0.85);
   transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.2, 1), box-shadow 0.3s ease, border-color 0.3s;
   min-height: 52px;
 }
@@ -174,7 +186,7 @@ body.landing {
   position: absolute;
   inset: -55% 6%;
   z-index: -1;
-  background: radial-gradient(circle at 50% 50%, rgba(150, 132, 255, 0.42), rgba(0, 0, 0, 0) 68%);
+  background: radial-gradient(circle at 50% 50%, rgba(255, 160, 200, 0.4), rgba(0, 0, 0, 0) 68%);
   opacity: 0.55;
   animation: pulse 4.6s ease-in-out infinite;
 }
@@ -192,10 +204,10 @@ body.landing {
 .cta:active { transform: scale(0.975); }
 @media (hover: hover) {
   .cta:hover {
-    border-color: rgba(200, 210, 255, 0.55);
+    border-color: rgba(255, 226, 240, 0.62);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      0 22px 56px -18px rgba(139, 123, 255, 1);
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 22px 56px -18px rgba(236, 120, 168, 1);
   }
   .cta:hover .cta__arrow { transform: translateX(4px); }
 }
@@ -209,16 +221,18 @@ body.landing {
   margin-top: 24px;
   font-size: 11.5px;
   letter-spacing: 0.18em;
-  color: var(--ink-faint);
+  color: rgba(255, 226, 238, 0.46);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
 }
 
 .hero__foot {
   position: relative;
   z-index: 3;
   margin-top: 54px;
-  font-size: 9.5px;
-  letter-spacing: 0.4em;
-  color: rgba(190, 200, 255, 0.34);
+  font-size: 10px;
+  letter-spacing: 0.34em;
+  color: rgba(255, 214, 230, 0.4);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
 }
 
 /* ---------- 入场动画 ---------- */
@@ -235,11 +249,13 @@ body.landing {
 
 @media (prefers-reduced-motion: reduce) {
   .reveal { animation-duration: 0.01ms; opacity: 1; transform: none; filter: none; }
-  .cta__glow, .cta::after, .nebula, .ring--2::before, .ring--3::before { animation: none; }
+  .bloom img { animation: none; }
+  .cta__glow, .cta::after, .nebula, .halo { animation: none; }
 }
 
 /* 小屏微调 */
 @media (max-height: 680px) {
   .hero__foot { margin-top: 30px; }
   .cta { margin-top: 30px; }
+  .hero__title { font-size: clamp(2.5rem, 10vw, 3.4rem); }
 }

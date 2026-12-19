@@ -3,16 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05060d">
+<meta name="theme-color" content="#0a0710">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="绣球花材销售数据看板：上传各账号销售统计截图，自动汇总为一份总账。">
-<title>绣球花材 · 销售星系</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0b16'/%3E%3Ccircle cx='32' cy='21' r='9' fill='%238b7bff'/%3E%3Ccircle cx='21' cy='39' r='9' fill='%234ad6ff'/%3E%3Ccircle cx='43' cy='39' r='9' fill='%23b18cff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23ffffff' opacity='.9'/%3E%3C/svg%3E">
+<title>花事有数 · 绣球花材销售账本</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0912'/%3E%3Cg fill='%23f3a7c4'%3E%3Ccircle cx='32' cy='20' r='8'/%3E%3Ccircle cx='20' cy='31' r='8'/%3E%3Ccircle cx='44' cy='31' r='8'/%3E%3Ccircle cx='26' cy='44' r='8'/%3E%3Ccircle cx='38' cy='44' r='8'/%3E%3C/g%3E%3Ccircle cx='32' cy='33' r='5' fill='%23fff0f5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/landing.css">
 </head>
 <body class="landing">
+  <div class="bloom" aria-hidden="true">
+    <img id="bloomImg" src="assets/img/cover-a-m.jpg" alt="" fetchpriority="high" decoding="async">
+  </div>
+
   <div class="sky">
     <div class="nebula nebula--a"></div>
     <div class="nebula nebula--b"></div>
@@ -21,31 +25,26 @@
     <canvas id="cosmos" aria-hidden="true"></canvas>
   </div>
 
-  <div class="system" aria-hidden="true">
-    <span class="ring ring--1"></span>
-    <span class="ring ring--2"></span>
-    <span class="ring ring--3"></span>
-    <span class="core"></span>
-  </div>
+  <div class="halo" aria-hidden="true"></div>
 
   <main class="hero">
-    <p class="hero__eyebrow reveal" style="--d:0ms">FLOWER&nbsp;SALES&nbsp;·&nbsp;OBSERVATORY</p>
-    <h1 class="hero__title reveal" style="--d:120ms">绣球花材<span class="dot">·</span><br>销售星系</h1>
-    <p class="hero__sub reveal" style="--d:260ms">四个账号的销量，汇入同一片坐标</p>
+    <p class="hero__eyebrow reveal" style="--d:0ms">绣球花材<span class="sep">·</span>销售账本</p>
+    <h1 class="hero__title reveal" style="--d:140ms">花事有数</h1>
+    <p class="hero__sub reveal" style="--d:300ms">四个账号的销量，汇成一张花账</p>
 
-    <a class="cta reveal" style="--d:400ms" href="board.html">
+    <a class="cta reveal" style="--d:440ms" href="board.html">
       <span class="cta__glow" aria-hidden="true"></span>
-      <span class="cta__label">进入数据总览</span>
+      <span class="cta__label">进入销售总览</span>
       <svg class="cta__arrow" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
         <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </a>
 
-    <p class="hero__hint reveal" style="--d:560ms">上传销售统计截图 · 自动汇总为一份总账</p>
+    <p class="hero__hint reveal" style="--d:600ms">上传销售统计截图 · 自动汇总为一份总账</p>
   </main>
 
-  <footer class="hero__foot reveal" style="--d:760ms">
-    <span>UPLOAD&nbsp;·&nbsp;READ&nbsp;·&nbsp;SUM</span>
+  <footer class="hero__foot reveal" style="--d:780ms">
+    <span>花有花期&nbsp;·&nbsp;账有账目</span>
   </footer>
 
   <script src="assets/js/cosmos.js" defer></script>
