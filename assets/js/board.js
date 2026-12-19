@@ -573,8 +573,10 @@
     var topEdge = sc.getBoundingClientRect().top + headH;
 
     var active = null;
+    var rowH = rows[0].getBoundingClientRect().height || 44;
+    /* 取表头下第一行「露出过半」的行，别把压在表头下的半截行当成当前行 */
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].getBoundingClientRect().bottom > topEdge + 2) { active = rows[i]; break; }
+      if (rows[i].getBoundingClientRect().bottom > topEdge + rowH * 0.55) { active = rows[i]; break; }
     }
     if (!active) return;
     var pos = parseFloat(active.dataset.pos);
