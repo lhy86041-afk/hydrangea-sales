@@ -152,10 +152,13 @@ body.landing {
   margin-top: 40px;
   padding: 15px 30px;
   border-radius: 999px;
-  border: 1px solid rgba(178, 190, 255, 0.3);
-  background: linear-gradient(120deg, rgba(139, 123, 255, 0.26), rgba(74, 214, 255, 0.16));
-  color: #f4f6ff;
+  border: 1px solid rgba(200, 210, 255, 0.46);
+  background:
+    linear-gradient(120deg, rgba(126, 110, 255, 0.52), rgba(74, 214, 255, 0.28)),
+    rgba(10, 12, 26, 0.55);
+  color: #ffffff;
   font-size: 15.5px;
+  font-weight: 500;
   letter-spacing: 0.12em;
   overflow: hidden;
   isolation: isolate;
@@ -169,10 +172,10 @@ body.landing {
 }
 .cta__glow {
   position: absolute;
-  inset: -40% -10%;
+  inset: -55% 6%;
   z-index: -1;
-  background: radial-gradient(circle at 30% 50%, rgba(160, 140, 255, 0.55), rgba(0, 0, 0, 0) 62%);
-  opacity: 0.75;
+  background: radial-gradient(circle at 50% 50%, rgba(150, 132, 255, 0.42), rgba(0, 0, 0, 0) 68%);
+  opacity: 0.55;
   animation: pulse 4.6s ease-in-out infinite;
 }
 .cta::after {
