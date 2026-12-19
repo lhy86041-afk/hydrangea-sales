@@ -21,6 +21,26 @@ body.landing {
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  transform: translate3d(var(--mx, 0px), var(--my, 0px), 0);
+}
+/* 缓慢扫过的一层窗光，让花图“活”起来 */
+.bloom::after {
+  content: "";
+  position: absolute;
+  top: -12%;
+  bottom: -12%;
+  left: 0;
+  width: 72%;
+  pointer-events: none;
+  background: linear-gradient(102deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 48%, rgba(255, 255, 255, 0) 100%);
+  transform: translateX(-85%) skewX(-8deg);
+  animation: light-pass 26s ease-in-out 2.4s infinite;
+}
+/* 夜色花图本身已有光影，不再叠加窗光，避免出现一条硬边 */
+html[data-theme="dark"] .bloom::after { display: none; }
+@keyframes light-pass {
+  0%, 56% { transform: translateX(-85%) skewX(-8deg); }
+  96%, 100% { transform: translateX(200%) skewX(-8deg); }
 }
 .bloom img {
   position: absolute;
@@ -71,6 +91,7 @@ html[data-theme="dark"] .veil {
   height: 100%;
   display: block;
   pointer-events: none;
+  transform: translate3d(calc(var(--mx, 0px) * 2.2), calc(var(--my, 0px) * 2.2), 0);
 }
 
 /* ---------- 主题按钮 ---------- */
@@ -93,6 +114,8 @@ html[data-theme="dark"] .veil {
   max-width: 78%;
   padding: 0 24px 0 26px;
   margin-top: -3svh;
+  transform: translate3d(calc(var(--mx, 0px) * -1.6), calc(var(--my, 0px) * -1.6), 0);
+  will-change: transform;
 }
 
 .hero__title {
@@ -103,7 +126,11 @@ html[data-theme="dark"] .veil {
   letter-spacing: 0.1em;
   color: var(--ink);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
-  animation: rise 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+  animation: title-in 1.7s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+}
+@keyframes title-in {
+  from { opacity: 0; letter-spacing: 0.34em; filter: blur(7px); transform: translateY(12px); }
+  to { opacity: 1; letter-spacing: 0.1em; filter: blur(0); transform: none; }
 }
 html[data-theme="light"] .hero__title {
   text-shadow: 0 1px 18px rgba(255, 255, 255, 0.8);
@@ -205,6 +232,7 @@ html[data-theme="dark"] .hero__lead { color: rgba(246, 238, 245, 0.76); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__title, .hero__lead, .cta { animation: none; }
-  .bloom img, .cta__sheen { animation: none; }
+  .hero__title, .hero__lead, .hero__note, .cta { animation: none; }
+  .bloom img, .bloom::after, .cta__sheen { animation: none; }
+  .hero, .bloom { transform: none; }
 }
