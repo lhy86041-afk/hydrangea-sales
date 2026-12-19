@@ -414,6 +414,88 @@ table.matrix td.hi { color: #fff; font-weight: 600; }
 }
 .tab__count { opacity: 0.55; font-size: 11px; margin-left: 4px; }
 
+/* ---------- 原图对照 ---------- */
+.ref-shot {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px dashed rgba(150, 170, 255, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+}
+.ref-shot[hidden] { display: none; }
+.ref-shot__thumb {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #0b0f24;
+  line-height: 0;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.ref-shot__thumb img {
+  display: block;
+  width: 72px;
+  height: 150px;
+  object-fit: cover;
+  object-position: top center;
+}
+.ref-shot__tip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+/* ---------- 大图查看层 ---------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: rgba(4, 6, 18, 0.96);
+  padding: 12px 10px 10px;
+  height: 100%;
+}
+.lightbox[hidden] { display: none; }
+.lightbox__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y pinch-zoom;
+  text-align: center;
+}
+.lightbox__scroll img {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  border-radius: 10px;
+}
+.lightbox__close {
+  align-self: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+.lightbox__tip {
+  flex: 0 0 auto;
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
 /* 明细表可编辑单元格 */
 .cell {
   width: 100%;

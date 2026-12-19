@@ -139,12 +139,14 @@
     if (thumbUrls[i]) URL.revokeObjectURL(thumbUrls[i]);
     thumbUrls[i] = URL.createObjectURL(file);
     updateSlot(i);
+    renderRefShot();
   }
 
   function clearSlot(i) {
     state.files[i] = null;
     if (thumbUrls[i]) { URL.revokeObjectURL(thumbUrls[i]); thumbUrls[i] = null; }
     updateSlot(i);
+    renderRefShot();
   }
 
   function updateSlot(i) {
@@ -188,6 +190,7 @@
     renderMatrix();
     renderTotalTable(currentAgg);
     renderTabs();
+    renderRefShot();
     renderAccountTable();
     $('#report').hidden = !(currentAgg && currentAgg.total > 0);
     $('#btnExport').hidden = !(currentAgg && currentAgg.total > 0);
@@ -358,9 +361,50 @@
       btn.addEventListener('click', function () {
         state.activeTab = Number(btn.dataset.tab);
         renderTabs();
+        renderRefShot();
         renderAccountTable();
       });
     });
+  }
+
+  /* 明细表上方的「原图对照」：当前账号的截图缩略，点一下看大图 */
+  function renderRefShot() {
+    var box = $('#refShot');
+    var img = $('#refShotImg');
+    var btn = $('#refShotBtn');
+    if (!box || !img) return;
+    var file = state.files[state.activeTab];
+    if (!file) { box.hidden = true; img.removeAttribute('src'); return; }
+    if (img.dataset.for === file.name + file.size) { box.hidden = false; return; }
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    var url = URL.createObjectURL(file);
+    img.src = url;
+    img.dataset.url = url;
+    img.dataset.for = file.name + file.size;
+    box.hidden = false;
+    if (btn) {
+      btn.onclick = function () { openLightbox(url); };
+    }
+  }
+
+  /* 大图查看层：手机上比开新标签页稳，也不丢页面状态 */
+  function openLightbox(url) {
+    var lb = $('#lightbox');
+    var img = $('#lightboxImg');
+    if (!lb || !img) { window.open(url, '_blank'); return; }
+    img.src = url;
+    lb.hidden = false;
+    lb.scrollTop = 0;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox() {
+    var lb = $('#lightbox');
+    if (!lb || lb.hidden) return;
+    lb.hidden = true;
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
   }
 
   /* ---------------- 分账号明细 ---------------- */
@@ -634,6 +678,16 @@
     });
 
     $('#btnExport').addEventListener('click', exportCsv);
+
+    var lb = $('#lightbox');
+    if (lb) {
+      lb.addEventListener('click', function (e) {
+        if (e.target === lb || e.target.id === 'lightboxClose') closeLightbox();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeLightbox();
+      });
+    }
 
     $$('#sortSeg .seg__btn').forEach(function (btn) {
       btn.addEventListener('click', function () {

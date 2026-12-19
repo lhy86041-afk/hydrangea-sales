@@ -179,19 +179,32 @@
           step(0.55);
           if (onStatus) onStatus('正在识别数量…');
 
-          // 第一轮：全部行紧凑拼接
-          return runNumberPass(ocr, canvas, labels, {}).then(function (qtys) {
-            var guessed = [];
-            // 第二轮：整体重排一次
-            return runNumberPass(ocr, canvas, labels, { targetH: 96, gap: 40, cellH: 130 }).then(function (qtys2) {
-              labels.forEach(function (l, i) {
-                if (qtys[i] == null && qtys2[i] != null) qtys[i] = qtys2[i];
-              });
-              // 第三轮：逐行单独补识别（缺哪行就只裁哪行，换 3 种尺度）
-              return fillMissingRows(ocr, canvas, labels, qtys, onStatus, step, guessed).then(function () {
-                return finalize(labels, qtys, guessed);
-              });
+          // 数量识别改成「多轮投票」：同一行用不同尺度读多次，
+          // 只有两次以上读出同一个数才算确定，否则标黄让人确认
+          var votes = labels.map(function () { return []; });
+
+          function tally(qtys) {
+            (qtys || []).forEach(function (q, i) {
+              if (q != null && votes[i]) votes[i].push(q);
             });
+          }
+
+          return runNumberPass(ocr, canvas, labels, {}).then(function (q1) {
+            tally(q1);
+            // 第二轮：整体重排一次
+            return runNumberPass(ocr, canvas, labels, { targetH: 96, gap: 40, cellH: 130 });
+          }).then(function (q2) {
+            tally(q2);
+            // 第三轮：还没确定的行逐行单独重识别
+            return fillMissingRows(ocr, canvas, labels, votes, onStatus, step);
+          }).then(function () {
+            // 第四轮：单字形行用字形比对交叉校验
+            var guessed = crossCheck(canvas, labels, votes);
+            var qtys = votes.map(function (v) {
+              var d = decide(v);
+              return d ? d.value : null;
+            });
+            return finalize(labels, qtys, guessed);
           });
         });
       });
@@ -201,13 +214,36 @@
     });
   }
 
-  /* 缺数字的行逐行单独重试：一行一张图，换三种尺度，读到就停
-     逐行裁的好处是彻底避免多行拼图里的相互干扰 */
-  function fillMissingRows(ocr, canvas, labels, qtys, onStatus, step, guessed) {
-    guessed = guessed || [];
-    var missing = [];
-    labels.forEach(function (l, i) { if (qtys[i] == null) missing.push(i); });
-    if (!missing.length) return Promise.resolve(qtys);
+  /* 投票裁决：同一行多次识别结果里，票数最多者胜；票数相同视为未定 */
+  function decide(v) {
+    if (!v || !v.length) return null;
+    var counts = {}, order = [];
+    v.forEach(function (x) {
+      var k = String(x);
+      if (!(k in counts)) { counts[k] = 0; order.push(k); }
+      counts[k]++;
+    });
+    var best = null, bestN = 0, secondN = 0;
+    order.forEach(function (k) {
+      var n = counts[k];
+      if (n > bestN) { secondN = bestN; bestN = n; best = k; }
+      else if (n > secondN) { secondN = n; }
+    });
+    return { value: Number(best), votes: bestN, other: secondN, total: v.length };
+  }
+
+  /* 票数够硬：至少 2 票，且多于其他任何候选 */
+  function isSure(d) {
+    return !!d && d.votes >= 2 && d.votes > d.other;
+  }
+
+  /* 还没确定的行逐行单独重试：一行一张图，换多种尺度，直到投票一致 */
+  function fillMissingRows(ocr, canvas, labels, votes, onStatus, step) {
+    var todo = [];
+    labels.forEach(function (l, i) {
+      if (!isSure(decide(votes[i]))) todo.push(i);
+    });
+    if (!todo.length) return Promise.resolve(votes);
 
     var variants = [
       { targetH: 120, cellH: 168, cellW: 190, gap: 30, padX: 0.5 },
@@ -219,34 +255,54 @@
 
     var k = 0;
     function next() {
-      if (k >= missing.length) return Promise.resolve(qtys);
-      var idx = missing[k];
+      if (k >= todo.length) return Promise.resolve(votes);
+      var idx = todo[k];
       var v = 0;
       step(Math.min(0.96, 0.78 + 0.05 * k));
-      if (onStatus) onStatus('补识别第 ' + (k + 1) + '/' + missing.length + ' 行…');
+      if (onStatus) onStatus('复核第 ' + (k + 1) + '/' + todo.length + ' 行…');
       function tryVariant() {
-        if (v >= variants.length) {
-          // 全部尺度都失败：用字形比对兜底读个位数
-          var tpl = null;
-          try { tpl = templateRead(canvas, labels[idx]); } catch (e) { tpl = null; }
-          if (tpl) {
-            qtys[idx] = tpl.digit;
-            if (!tpl.confident && guessed.indexOf(idx) < 0) guessed.push(idx);
-            k++;
-            return next();
-          }
-          k++;
-          return next();
-        }
+        if (v >= variants.length) { k++; return next(); }
         var opt = variants[v++];
         return runNumberPass(ocr, canvas, [labels[idx]], opt).then(function (r) {
-          if (r[0] != null) { qtys[idx] = r[0]; k++; return next(); }
+          if (r[0] != null) votes[idx].push(r[0]);
+          if (isSure(decide(votes[idx]))) { k++; return next(); }
           return tryVariant();
         });
       }
       return tryVariant();
     }
     return next();
+  }
+
+  /* 交叉校验
+     字形模板对两位数很不稳（"63" 只剩一个字的形状），所以它只做两件事：
+     ① 文本读不出来时兜底给一个值；
+     ② 文本只拿到 1 票时，模板给出"自信且相同"的答案才算二次确认。
+     其余情况一律不采信模板，避免它把本来正确的数搅成疑点 */
+  function crossCheck(canvas, labels, votes) {
+    var guessed = [];
+    labels.forEach(function (l, i) {
+      var d = decide(votes[i]);
+      var tpl = null;
+      try { tpl = templateRead(canvas, l); } catch (e) { tpl = null; }
+
+      if (!d) {
+        if (tpl) {
+          votes[i].push(tpl.digit);
+          if (!tpl.confident) guessed.push(i);
+        } else {
+          guessed.push(i);
+        }
+        return;
+      }
+      if (isSure(d)) return;
+      if (tpl && tpl.confident && tpl.digit === d.value) {
+        votes[i].push(tpl.digit); // 模板背书，凑够一致的 2 票
+        return;
+      }
+      guessed.push(i);
+    });
+    return guessed;
   }
 
   /* ---------- 数字模板兜底 ----------

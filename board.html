@@ -52,6 +52,27 @@
     <!-- ============ 结果区 ============ -->
     <section id="report" hidden>
 
+      <div class="card" id="detailCard">
+        <div class="card__head">
+          <h2>分账号明细</h2>
+          <span class="badge">可修改</span>
+        </div>
+        <div class="tabs" id="tabs"></div>
+        <div class="ref-shot" id="refShot" hidden>
+          <button type="button" class="ref-shot__thumb" id="refShotBtn" aria-label="查看原图">
+            <img id="refShotImg" alt="该账号原始截图">
+          </button>
+          <p class="ref-shot__tip">左边是该账号原图缩略，点一下看大图对照；改错的数字直接改右边表格，总额会自动重算</p>
+        </div>
+        <div class="table-scroll">
+          <table class="account-table" id="accountTable"></table>
+        </div>
+        <div class="row-actions row-actions--tight">
+          <button class="btn btn--sm" id="btnAddRow" type="button">＋ 添加一行</button>
+          <span class="muted small">改完数字会自动重算总额</span>
+        </div>
+      </div>
+
       <div class="kpis" id="kpis"></div>
 
       <div class="card">
@@ -94,24 +115,15 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card__head">
-          <h2>分账号明细</h2>
-          <span class="badge">可修改</span>
-        </div>
-        <div class="tabs" id="tabs"></div>
-        <div class="table-scroll">
-          <table class="account-table" id="accountTable"></table>
-        </div>
-        <div class="row-actions row-actions--tight">
-          <button class="btn btn--sm" id="btnAddRow" type="button">＋ 添加一行</button>
-          <span class="muted small">改完数字会自动重算总额</span>
-        </div>
-      </div>
-
       <p class="foot-note">数据只保存在这台设备的浏览器里，不会上传到任何服务器。</p>
     </section>
   </main>
+
+  <div class="lightbox" id="lightbox" hidden>
+    <button type="button" class="lightbox__close" id="lightboxClose" aria-label="关闭">✕</button>
+    <div class="lightbox__scroll"><img id="lightboxImg" alt="销售统计原图"></div>
+    <p class="lightbox__tip">可上下滑动查看整张图，双指放大看细节</p>
+  </div>
 
   <script src="assets/js/parse.js"></script>
   <script src="assets/js/demo-data.js"></script>
