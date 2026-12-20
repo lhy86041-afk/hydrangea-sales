@@ -622,6 +622,17 @@ tfoot td {
   color: var(--accent);
 }
 .tab__count { opacity: 0.6; font-size: 10.5px; margin-left: 5px; }
+/* 两个平台同名账号，选项卡上补一个小尾标 */
+.tab__pf {
+  display: inline-block;
+  margin-left: 2px;
+  font-size: 8.5px;
+  font-style: normal;
+  line-height: 1;
+  transform: translateY(-3px);
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
 
 /* ---------- 原图对照 + 明细表 ---------- */
 .ref-compare {
@@ -1202,5 +1213,15 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   font-size: 10.5px;
   line-height: 1.7;
   letter-spacing: 0.04em;
+  color: var(--ink-ghost);
+}
+/* 两个平台重名时，账号列表头补一个小尾标：花亿朵 寻 / 花亿朵 盛 */
+.total-table .col-acc__pf {
+  display: block;
+  margin-top: 1px;
+  font-size: 7.5px;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: 0.12em;
   color: var(--ink-ghost);
 }

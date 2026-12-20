@@ -4,12 +4,20 @@
 (function () {
   'use strict';
 
-  /* 两个平台：寻梦 4 个账号（销售统计截图）+ 花盛锦 2 个账号（送货单截图） */
+  /* 两个平台：寻梦 4 个账号（销售统计截图）+ 花盛锦 2 个账号（送货单截图）
+     账号名用真实店铺名；两个平台上都有「花亿朵」「鲁西」，重名时表头会自动带上平台尾标 */
   var PLATFORMS = [
-    { key: 'xm', label: '寻梦', count: 4, hint: '「销售统计」截图', names: ['寻梦一', '寻梦二', '寻梦三', '寻梦四'] },
-    { key: 'hsj', label: '花盛锦', count: 2, hint: '「送货单」截图', names: ['花盛锦一', '花盛锦二'] }
+    { key: 'xm', label: '寻梦', count: 4, hint: '「销售统计」截图', names: ['花亿朵', '鲁西', '禧朵', '宇间'] },
+    { key: 'hsj', label: '花盛锦', count: 2, hint: '「送货单」截图', names: ['花亿朵', '鲁西'] }
   ];
   var ACCOUNT_COUNT = 4 + 2;
+  /* 老版本存下来的默认名，恢复数据时换成新名字，用户自己改过的名字不动 */
+  var LEGACY_NAMES = {
+    '寻梦一': '花亿朵', '寻梦二': '鲁西', '寻梦三': '禧朵', '寻梦四': '宇间',
+    '花盛锦一': '花亿朵', '花盛锦二': '鲁西',
+    '账号一': '花亿朵', '账号二': '鲁西', '账号三': '禧朵', '账号四': '宇间',
+    '账号五': '花亿朵', '账号六': '鲁西'
+  };
   var STORE_KEY = 'hydrangea-sales-v1';
 
   var state = {
@@ -97,7 +105,7 @@
       var hasData = false;
       data.accounts.forEach(function (a, i) {
         if (i >= ACCOUNT_COUNT || !state.accounts[i]) return;
-        if (a.name) state.accounts[i].name = a.name;
+        if (a.name) state.accounts[i].name = LEGACY_NAMES[a.name] || a.name;
         if (a.platform) state.accounts[i].platform = a.platform;
         if (Array.isArray(a.rows)) {
           state.accounts[i].rows = a.rows.filter(function (r) {
@@ -426,6 +434,9 @@
     var colors = Object.keys(map);
     colors.sort(function (a, b) { return map[b].total - map[a].total; });
 
+    var nameCount = {};
+    activeAccounts.forEach(function (a) { nameCount[a.name] = (nameCount[a.name] || 0) + 1; });
+
     /* 列：颜色 | 各寻梦账号 | 寻梦小计 | 各花盛锦账号 | 花盛锦小计 | 合计
        （空账号不出列；某个平台一个账号都没有就整组不出）
        竖屏默认只出平台小计两列，一屏四列就看得完；想看逐账号再切上方分段 */
@@ -457,9 +468,11 @@
     }
 
     function colHead(col) {
-      return col.type === 'acc'
-        ? '<th class="col-acc">' + esc(col.acc.name) + '</th>'
-        : '<th class="col-sub">' + esc(col.group.pf.label) + '</th>';
+      if (col.type !== 'acc') return '<th class="col-sub">' + esc(col.group.pf.label) + '</th>';
+      /* 两个平台都有「花亿朵」「鲁西」这种重名：表头补一个小尾标区分 */
+      var dup = nameCount[col.acc.name] > 1;
+      var tag = dup ? '<i class="col-acc__pf">' + (col.group.pf.key === 'xm' ? '寻' : '盛') + '</i>' : '';
+      return '<th class="col-acc">' + esc(col.acc.name) + tag + '</th>';
     }
     function colCell(col, perMap, dashZero) {
       var v = colValue(col, perMap);
@@ -544,10 +557,15 @@
   /* ---------------- 选项卡 ---------------- */
   function renderTabs() {
     var box = $('#tabs');
+    var tabNameCount = {};
+    state.accounts.forEach(function (a) { tabNameCount[a.name] = (tabNameCount[a.name] || 0) + 1; });
     box.innerHTML = state.accounts.map(function (a, i) {
+      /* 两个平台同名时，选项卡上也补一个小尾标，避免点错 */
+      var dup = tabNameCount[a.name] > 1;
+      var tag = dup ? '<i class="tab__pf">' + (a.platform === 'hsj' ? '盛' : '寻') + '</i>' : '';
       return '<button type="button" class="tab' + (i === state.activeTab ? ' is-on' : '') + '" data-tab="' + i + '"' +
-        ' title="' + esc(a.name) + '：' + (a.rows.length || 0) + ' 条明细">' +
-        esc(a.name) + '<span class="tab__count">' + (a.rows.length || 0) + '</span></button>';
+        ' title="' + esc(a.name) + (dup ? '（' + platformMeta(a.platform).label + '）' : '') + '：' + (a.rows.length || 0) + ' 条明细">' +
+        esc(a.name) + tag + '<span class="tab__count">' + (a.rows.length || 0) + '</span></button>';
     }).join('');
 
     $$('.tab', box).forEach(function (btn) {
@@ -1005,7 +1023,12 @@
     lines.push('绣球花材销售汇总');
     lines.push('生成时间,' + new Date().toLocaleString('zh-CN'));
     lines.push('');
-    lines.push('品种,等级,' + active.map(function (a) { return a.name; }).join(',') + ',合计');
+    var activeCount = {};
+    active.forEach(function (a) { activeCount[a.name] = (activeCount[a.name] || 0) + 1; });
+    function colLabel(a) {
+      return activeCount[a.name] > 1 ? a.name + '（' + platformMeta(a.platform).label + '）' : a.name;
+    }
+    lines.push('品种,等级,' + active.map(colLabel).join(',') + ',合计');
     agg.items.forEach(function (it) {
       lines.push([
         it.color, it.grade,
