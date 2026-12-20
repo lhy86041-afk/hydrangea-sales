@@ -863,6 +863,17 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .total-table th, .total-table td { min-width: 48px; }
 .total-table thead th:nth-child(1) { min-width: 104px; }
 
+/* 单账号列窄一点；平台小计列加重并带一条分隔线 */
+.total-table th.col-acc, .total-table td.col-acc { min-width: 40px; }
+.total-table th.col-sub, .total-table td.col-sub {
+  min-width: 46px;
+  font-weight: 700;
+  box-shadow: inset -1px 0 0 var(--line);
+}
+.total-table thead th.col-sub { background: var(--thead); }
+.total-table tbody td.col-sub { background: var(--fill); }
+.total-table tfoot td.col-sub { background: var(--tfoot); }
+
 /* 卡片内提示 */
 .card__hint {
   margin: 10px 0 0;
@@ -956,6 +967,35 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .fam-table tbody tr + tr td { border-top: 1px solid var(--line); }
 .fam-table td.zero { color: var(--ink-ghost); }
 .fam-table__sum { font-weight: 600; }
+
+/* 可展开的色系行 */
+.fam-row.is-toggle { cursor: pointer; }
+.fam-row.is-toggle th { transition: color 0.18s; }
+.fam-row.is-toggle:active th { color: var(--accent); }
+.fam-row .caret {
+  display: inline-block;
+  width: 12px;
+  margin-right: 2px;
+  font-size: 9px;
+  color: var(--ink-faint);
+  transition: transform 0.22s var(--ease);
+  transform-origin: 40% 50%;
+}
+.fam-row .caret--none { opacity: 0; }
+.fam-row.is-open .caret { transform: rotate(90deg); color: var(--ink); }
+
+/* 展开后的具体颜色 */
+.fam-sub[hidden] { display: none; }
+.fam-sub th {
+  padding-left: 26px !important;
+  font-weight: 500 !important;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+.fam-sub td { font-size: 12.5px; color: var(--ink-dim); background: var(--fill); }
+.fam-sub th { background: var(--fill); }
+.fam-sub .fam-table__sum { color: var(--ink); font-weight: 600; }
+
 .fam-table tfoot th {
   padding-top: 11px;
   border-top: 1px solid var(--line);
@@ -1048,15 +1088,15 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   .ref-shot__tip { display: none; }
   /* 没有原图（示例数据 / 手工补的行）时，表格自己占满整行 */
   .ref-compare:not(:has(.ref-shot:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
-  .fam-table th, .fam-table td { padding: 8px 10px; }
+  .fam-table th, .fam-table td { padding: 8px 6px; font-size: 13px; }
   .total-table th, .total-table td { padding: 10px 8px; }
   .slots .slot-group__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .slots .slot-group__grid--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-  /* 总览表与总榜左右并排，横屏不浪费宽度 */
+  /* 总览表与总榜左右并排，横屏不浪费宽度；总榜列更多，给它更宽的那一半 */
   #report {
     display: grid;
-    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    grid-template-columns: minmax(0, 0.64fr) minmax(0, 1.36fr);
     gap: 12px;
     align-items: start;
   }
@@ -1064,6 +1104,12 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   #report > .fam-card { grid-column: 1; }
   #report > #rankCard { grid-column: 2; }
   #report > .foot-note { grid-column: 1 / -1; }
+
+  /* 横屏横向空间足，总榜 10 列压紧一点就能一眼看完 */
+  .total-table th, .total-table td { padding: 8px 4px; font-size: 11.5px; }
+  .total-table th.col-acc, .total-table td.col-acc,
+  .total-table th.col-sub, .total-table td.col-sub { min-width: 32px; }
+  .total-table td.name { max-width: 96px; }
 }
 
 @media (orientation: landscape) and (min-height: 621px) {

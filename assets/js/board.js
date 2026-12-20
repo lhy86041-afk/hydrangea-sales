@@ -251,13 +251,14 @@
     }
   }
 
-  /* ---------------- 总览表：色系 × 平台（替代原来的 5 个小板块） ---------------- */
+  /* ---------------- 总览表：色系 × 平台，点色系展开到具体颜色 ---------------- */
   var FAM_ROWS = [
     { key: 'mixed', name: '杂色' },
     { key: 'pink', name: '粉色' },
     { key: 'blue', name: '蓝色' },
     { key: 'white', name: '白色' }
   ];
+  var famOpen = {};
 
   function renderKpis() {
     var agg = currentAgg || SaleParse.aggregate(state.accounts);
@@ -279,6 +280,9 @@
       return active.some(function (a) { return (a.platform || 'xm') === pf.key; });
     });
 
+    function accsOf(pfKey) {
+      return active.filter(function (a) { return (a.platform || 'xm') === pfKey; });
+    }
     function famQty(key, accs) {
       var sum = 0;
       accs.forEach(function (a) {
@@ -288,35 +292,90 @@
       });
       return sum;
     }
+    function colorQty(color, accs) {
+      var sum = 0;
+      accs.forEach(function (a) {
+        a.rows.forEach(function (r) { if (r.color === color) sum += (Number(r.qty) || 0); });
+      });
+      return sum;
+    }
+    /* 这个色系里真正卖出过的颜色，按销量从高到低 */
+    function famColors(key) {
+      var out = [];
+      var seen = {};
+      active.forEach(function (a) {
+        a.rows.forEach(function (r) {
+          if (seen[r.color] || SaleParse.familyOf(r.color) !== key) return;
+          var q = colorQty(r.color, active);
+          if (!q) return;
+          seen[r.color] = 1;
+          out.push({ color: r.color, qty: q });
+        });
+      });
+      out.sort(function (x, y) { return y.qty - x.qty; });
+      return out;
+    }
 
     var html = head + '<table class="fam-table"><thead><tr>' +
-      '<th class="fam-table__name">色系</th><th>总</th>' +
+      '<th class="fam-table__name">色系</th>' +
       platforms.map(function (pf) { return '<th>' + esc(pf.label) + '</th>'; }).join('') +
+      '<th class="fam-table__sum">总</th>' +
       '</tr></thead><tbody>';
 
     FAM_ROWS.forEach(function (row) {
       var rowTotal = famQty(row.key, active);
       var pct = total ? Math.round(rowTotal / total * 100) : 0;
-      html += '<tr class="fam-row fam-row--' + row.key + '">' +
-        '<th scope="row"><i class="dot dot--' + row.key + '"></i>' + row.name +
+      var colors = famColors(row.key);
+      var open = !!famOpen[row.key] && colors.length > 0;
+
+      html += '<tr class="fam-row fam-row--' + row.key + (colors.length ? ' is-toggle' : '') + (open ? ' is-open' : '') +
+          '" data-fam="' + row.key + '">' +
+        '<th scope="row">' +
+          (colors.length ? '<span class="caret">▸</span>' : '<span class="caret caret--none"></span>') +
+          '<i class="dot dot--' + row.key + '"></i>' + row.name +
           '<span class="fam-row__pct">' + pct + '%</span></th>' +
-        '<td class="fam-table__sum' + (rowTotal ? '' : ' zero') + '">' + fmt(rowTotal) + '</td>' +
         platforms.map(function (pf) {
-          var v = famQty(row.key, active.filter(function (a) { return (a.platform || 'xm') === pf.key; }));
+          var v = famQty(row.key, accsOf(pf.key));
           return '<td class="' + (v ? '' : 'zero') + '">' + fmt(v) + '</td>';
         }).join('') +
+        '<td class="fam-table__sum' + (rowTotal ? '' : ' zero') + '">' + fmt(rowTotal) + '</td>' +
       '</tr>';
+
+      colors.forEach(function (c) {
+        html += '<tr class="fam-sub fam-sub--' + row.key + '" data-fam="' + row.key + '"' + (open ? '' : ' hidden') + '>' +
+          '<th scope="row">' + esc(c.color) + '</th>' +
+          platforms.map(function (pf) {
+            var v = colorQty(c.color, accsOf(pf.key));
+            return '<td class="' + (v ? '' : 'zero') + '">' + fmt(v) + '</td>';
+          }).join('') +
+          '<td class="fam-table__sum">' + fmt(c.qty) + '</td>' +
+        '</tr>';
+      });
     });
 
-    html += '</tbody><tfoot><tr><th scope="row">合计</th><td>' + fmt(total) + '</td>' +
+    html += '</tbody><tfoot><tr><th scope="row">合计</th>' +
       platforms.map(function (pf) {
         var s = 0;
         active.forEach(function (a) { if ((a.platform || 'xm') === pf.key) s += (a.sum || 0); });
         return '<td>' + fmt(s) + '</td>';
       }).join('') +
-    '</tr></tfoot></table>';
+      '<td>' + fmt(total) + '</td></tr></tfoot></table>';
 
     $('#kpis').innerHTML = html;
+  }
+
+  function bindFamToggle() {
+    var card = $('#kpis');
+    if (!card) return;
+    card.addEventListener('click', function (e) {
+      var tr = e.target.closest ? e.target.closest('.fam-row[data-fam]') : null;
+      if (!tr || !tr.classList.contains('is-toggle')) return;
+      var key = tr.getAttribute('data-fam');
+      famOpen[key] = !famOpen[key];
+      var open = famOpen[key];
+      tr.classList.toggle('is-open', open);
+      $$('.fam-sub[data-fam="' + key + '"]', card).forEach(function (sub) { sub.hidden = !open; });
+    });
   }
 
   /* ---------------- 总榜：按颜色分组（寻梦 / 花盛锦 分平台列），点开看 A/B/C ---------------- */
@@ -343,23 +402,41 @@
     var colors = Object.keys(map);
     colors.sort(function (a, b) { return map[b].total - map[a].total; });
 
-    /* 账号多了（6 个）手机上放不下，总榜按平台合计：寻梦 | 花盛锦 | 合计，
-       单个账号的明细仍在上面「分账号明细」里 */
-    var cols = PLATFORMS.map(function (pf) {
+    /* 列：颜色 | 各寻梦账号 | 寻梦小计 | 各花盛锦账号 | 花盛锦小计 | 合计
+       （空账号不出列；某个平台一个账号都没有就整组不出） */
+    var groups = PLATFORMS.map(function (pf) {
       return {
         pf: pf,
         accs: activeAccounts.filter(function (a) { return (a.platform || 'xm') === pf.key; })
       };
-    }).filter(function (c) { return c.accs.length > 0; });
+    }).filter(function (g) { return g.accs.length > 0; });
 
-    function sumBy(c, perMap) {
+    var cols = [];
+    groups.forEach(function (g) {
+      g.accs.forEach(function (a) { cols.push({ type: 'acc', acc: a, group: g }); });
+      cols.push({ type: 'sub', group: g });
+    });
+
+    function colValue(col, perMap) {
+      if (col.type === 'acc') return perMap[col.acc.id] || 0;
       var s = 0;
-      c.accs.forEach(function (a) { s += perMap[a.id] || 0; });
+      col.group.accs.forEach(function (a) { s += perMap[a.id] || 0; });
       return s;
     }
 
+    function colHead(col) {
+      return col.type === 'acc'
+        ? '<th class="col-acc">' + esc(col.acc.name) + '</th>'
+        : '<th class="col-sub">' + esc(col.group.pf.label) + '</th>';
+    }
+    function colCell(col, perMap, dashZero) {
+      var v = colValue(col, perMap);
+      var cls = 'col-' + col.type + (v ? '' : ' zero');
+      return '<td class="' + cls + '">' + (v ? fmt(v) : (dashZero ? '–' : '0')) + '</td>';
+    }
+
     var html = '<thead><tr><th>颜色</th>' +
-      cols.map(function (c) { return '<th>' + esc(c.pf.label) + '</th>'; }).join('') +
+      cols.map(colHead).join('') +
       '<th>合计</th></tr></thead><tbody>';
 
     colors.forEach(function (color, idx) {
@@ -372,29 +449,24 @@
           '<span class="dot dot--' + famKey + '"></span>' +
           '<span class="rank">' + (idx + 1) + '</span>' + esc(color) +
         '</td>';
-      cols.forEach(function (c) {
-        var v = sumBy(c, row.per);
-        html += '<td class="' + (v ? '' : 'zero') + '">' + (v ? fmt(v) : '–') + '</td>';
-      });
+      cols.forEach(function (c) { html += colCell(c, row.per, true); });
       html += '<td class="sum">' + fmt(row.total) + '</td></tr>';
 
       ['A', 'B', 'C'].forEach(function (g) {
         var it = row.grades[g];
         html += '<tr class="sub-row sub-row--grade" data-sub="' + esc(color) + '"' + (open ? '' : ' hidden') + '>' +
           '<td class="name"><span class="grade-tag ' + g.toLowerCase() + '">' + g + '</span><span class="sub-row__grade">级</span></td>' +
-          cols.map(function (c) {
-            var v = it ? sumBy(c, it.per) : 0;
-            return '<td class="' + (v ? '' : 'zero') + '">' + (v ? fmt(v) : '–') + '</td>';
-          }).join('') +
+          cols.map(function (c) { return colCell(c, it ? it.per : {}, true); }).join('') +
           '<td class="sum">' + (it ? fmt(it.qty) : '–') + '</td></tr>';
       });
     });
 
     html += '</tbody><tfoot><tr><td>合计</td>' +
-      cols.map(function (c) {
+      cols.map(function (col) {
         var s = 0;
-        c.accs.forEach(function (a) { s += a.sum || 0; });
-        return '<td>' + fmt(s) + '</td>';
+        if (col.type === 'acc') s = col.acc.sum || 0;
+        else col.group.accs.forEach(function (a) { s += a.sum || 0; });
+        return '<td class="col-' + col.type + '">' + fmt(s) + '</td>';
       }).join('') +
       '<td>' + fmt(agg.total) + '</td></tr></tfoot>';
 
@@ -957,6 +1029,7 @@
     });
     bindRefShot();
     bindTableSync();
+    bindFamToggle();
   }
 
   /* ---------------- 横屏：进来就全屏 + 锁横屏 ---------------- */
@@ -998,8 +1071,24 @@
     function sync() {
       if (!overlay) return;
       var want = localStorage.getItem('hs-rotate-off') !== '1';
-      overlay.hidden = !(touchDevice() && portraitPhone() && want);
+      var auto = localStorage.getItem('hs-auto-landscape') === '1';
+      /* 已经答应过横屏、而且浏览器支持锁定：不再挡一屏，直接等第一次点按自动锁 */
+      var quiet = auto && canLock();
+      overlay.hidden = !(touchDevice() && portraitPhone() && want && !quiet);
     }
+
+    /* 选完图片会退出全屏，横屏也就丢了；之后任何一次点按都自动补回来 */
+    document.addEventListener('pointerdown', function () {
+      if (localStorage.getItem('hs-auto-landscape') !== '1') return;
+      if (localStorage.getItem('hs-rotate-off') === '1') return;
+      if (!document.fullscreenElement || portraitPhone()) goLandscape();
+    }, true);
+
+    /* 选完图片立刻试一次（有些浏览器允许，不行就等下一次点按） */
+    document.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.type === 'file' && localStorage.getItem('hs-auto-landscape') === '1') goLandscape();
+    }, true);
 
     /* 已经全屏过（比如从封面点进来），直接补一次锁横屏 */
     try {
