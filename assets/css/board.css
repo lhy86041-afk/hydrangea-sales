@@ -859,9 +859,9 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .total-table tfoot td:nth-child(1) { background: var(--tfoot); }
 .total-table--acc .rank-row.is-open td:nth-child(1) { background: var(--accent-soft); }
 .total-table--acc .sub-row td:nth-child(1) { background: var(--fill); }
-.total-table td.name { max-width: 86px; }
-.total-table th, .total-table td { min-width: 42px; }
-.total-table thead th:nth-child(1) { min-width: 96px; }
+.total-table td.name { max-width: 128px; }
+.total-table th, .total-table td { min-width: 48px; }
+.total-table thead th:nth-child(1) { min-width: 104px; }
 
 /* 卡片内提示 */
 .card__hint {
@@ -882,4 +882,154 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+}
+
+/* ---------- 总览表：色系 × 平台 ---------- */
+.fam-card { padding: 18px 18px 12px; }
+.fam-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.fam-card__head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+.fam-card__head h2::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.fam-card__sub { font-size: 11px; color: var(--ink-faint); }
+.fam-empty { margin: 10px 0 4px; font-size: 12.5px; }
+
+.fam-table { width: 100%; border-collapse: collapse; }
+.fam-table th, .fam-table td {
+  padding: 10px 8px;
+  font-size: 13.5px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fam-table thead th {
+  padding-bottom: 7px;
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+}
+.fam-table th.fam-table__name,
+.fam-table tbody th,
+.fam-table tfoot th { text-align: left; }
+.fam-table tbody th {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.fam-table tbody th .dot {
+  display: inline-block;
+  width: 7px; height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--ink-ghost);
+}
+.fam-row--blue .dot { background: var(--blue); }
+.fam-row--pink .dot { background: var(--rose); }
+.fam-row--mixed .dot { background: var(--violet); }
+.fam-row--white .dot { background: var(--ink-dim); }
+.fam-row__pct {
+  margin-left: 7px;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.fam-table tbody tr + tr th,
+.fam-table tbody tr + tr td { border-top: 1px solid var(--line); }
+.fam-table td.zero { color: var(--ink-ghost); }
+.fam-table__sum { font-weight: 600; }
+.fam-table tfoot th {
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.fam-table tfoot td {
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ---------- 横屏提示 ---------- */
+.rotate-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.rotate-tip[hidden] { display: none; }
+.rotate-tip__icon { font-size: 14px; color: var(--accent); }
+
+/* ---------- 横屏：把内容横向铺开，原图与明细并排 ---------- */
+@media (orientation: landscape) and (max-height: 620px) {
+  .wrap {
+    max-width: 1120px;
+    padding: 12px 22px 0;
+    gap: 12px;
+  }
+  .rotate-tip { display: none !important; }
+  .ref-compare {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: 14px;
+    align-items: start;
+    margin-top: 12px;
+  }
+  .ref-shot__view { height: min(56vh, 320px); }
+  .detail-scroll { max-height: min(56vh, 320px); }
+  .ref-shot__tip { display: none; }
+  /* 没有原图（示例数据 / 手工补的行）时，表格自己占满整行 */
+  .ref-compare:not(:has(.ref-shot:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+  .fam-table th, .fam-table td { padding: 8px 10px; }
+  .total-table th, .total-table td { padding: 10px 8px; }
+  .slots .slot-group__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .slots .slot-group__grid--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* 总览表与总榜左右并排，横屏不浪费宽度 */
+  #report {
+    display: grid;
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    gap: 12px;
+    align-items: start;
+  }
+  #report > #detailCard { grid-column: 1 / -1; }
+  #report > .fam-card { grid-column: 1; }
+  #report > #rankCard { grid-column: 2; }
+  #report > .foot-note { grid-column: 1 / -1; }
+}
+
+@media (orientation: landscape) and (min-height: 621px) {
+  .rotate-tip { display: none !important; }
 }

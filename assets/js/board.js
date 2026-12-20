@@ -251,28 +251,70 @@
     }
   }
 
-  /* ---------------- KPI：总销量 + 四个色系 ---------------- */
+  /* ---------------- 总览表：色系 × 平台（替代原来的 5 个小板块） ---------------- */
+  var FAM_ROWS = [
+    { key: 'mixed', name: '杂色' },
+    { key: 'pink', name: '粉色' },
+    { key: 'blue', name: '蓝色' },
+    { key: 'white', name: '白色' }
+  ];
+
   function renderKpis() {
     var agg = currentAgg || SaleParse.aggregate(state.accounts);
     var total = agg.total || 0;
-    var fam = agg.families || [];
+    var active = state.accounts.filter(function (a) { return a.rows.length > 0; });
 
-    var html = '<div class="kpi kpi--total">' +
-      '<div class="kpi__label">TOTAL / 总销量</div>' +
-      '<div class="kpi__value">' + fmt(total) + '<small>扎</small></div>' +
-      '<div class="kpi__sub">' + agg.activeAccounts + ' 个账号 · ' + agg.kinds + ' 个品种</div>' +
+    var head = '<div class="fam-card__head">' +
+      '<h2>总览 · 色系</h2>' +
+      '<span class="fam-card__sub">' + active.length + ' 个账号 · ' + (agg.kinds || 0) + ' 个品种</span>' +
     '</div>';
 
-    html += fam.map(function (f) {
-      var pct = total ? Math.round(f.qty / total * 100) : 0;
-      var sub = f.qty ? '占 ' + pct + '% · ' + esc(f.short) : '本次无销量';
-      return '<div class="kpi kpi--fam kpi--' + f.key + '">' +
-        '<div class="kpi__label">' + esc(f.label) + '</div>' +
-        '<div class="kpi__value">' + fmt(f.qty) + '<small>扎</small></div>' +
-        '<div class="kpi__sub">' + sub + '</div>' +
-        '<div class="kpi__bar"><span style="width:' + Math.max(f.qty ? 3 : 0, pct) + '%"></span></div>' +
-      '</div>';
-    }).join('');
+    if (!active.length) {
+      $('#kpis').innerHTML = head + '<p class="fam-empty muted">还没有数据，先上传截图或载入示例。</p>';
+      return;
+    }
+
+    /* 有数据的平台才出列，省得空一列 */
+    var platforms = PLATFORMS.filter(function (pf) {
+      return active.some(function (a) { return (a.platform || 'xm') === pf.key; });
+    });
+
+    function famQty(key, accs) {
+      var sum = 0;
+      accs.forEach(function (a) {
+        a.rows.forEach(function (r) {
+          if (SaleParse.familyOf(r.color) === key) sum += (Number(r.qty) || 0);
+        });
+      });
+      return sum;
+    }
+
+    var html = head + '<table class="fam-table"><thead><tr>' +
+      '<th class="fam-table__name">色系</th><th>总</th>' +
+      platforms.map(function (pf) { return '<th>' + esc(pf.label) + '</th>'; }).join('') +
+      '</tr></thead><tbody>';
+
+    FAM_ROWS.forEach(function (row) {
+      var rowTotal = famQty(row.key, active);
+      var pct = total ? Math.round(rowTotal / total * 100) : 0;
+      html += '<tr class="fam-row fam-row--' + row.key + '">' +
+        '<th scope="row"><i class="dot dot--' + row.key + '"></i>' + row.name +
+          '<span class="fam-row__pct">' + pct + '%</span></th>' +
+        '<td class="fam-table__sum' + (rowTotal ? '' : ' zero') + '">' + fmt(rowTotal) + '</td>' +
+        platforms.map(function (pf) {
+          var v = famQty(row.key, active.filter(function (a) { return (a.platform || 'xm') === pf.key; }));
+          return '<td class="' + (v ? '' : 'zero') + '">' + fmt(v) + '</td>';
+        }).join('') +
+      '</tr>';
+    });
+
+    html += '</tbody><tfoot><tr><th scope="row">合计</th><td>' + fmt(total) + '</td>' +
+      platforms.map(function (pf) {
+        var s = 0;
+        active.forEach(function (a) { if ((a.platform || 'xm') === pf.key) s += (a.sum || 0); });
+        return '<td>' + fmt(s) + '</td>';
+      }).join('') +
+    '</tr></tfoot></table>';
 
     $('#kpis').innerHTML = html;
   }
@@ -917,9 +959,57 @@
     bindTableSync();
   }
 
+  /* ---------------- 横屏：提示 + 尽力锁定 ---------------- */
+  function initOrientation() {
+    var tip = $('#rotateTip');
+
+    function portrait() { return window.innerHeight > window.innerWidth; }
+    function sync() {
+      if (!tip) return;
+      tip.hidden = !(portrait() && localStorage.getItem('hs-rotate-off') !== '1');
+    }
+
+    /* 从封面点进来时带了这个标记，能锁就直接锁成横屏 */
+    try {
+      if (sessionStorage.getItem('hs-want-landscape') === '1') {
+        sessionStorage.removeItem('hs-want-landscape');
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(function () { /* 不支持就算了，靠提示 */ });
+        }
+      }
+    } catch (e) { /* 忽略 */ }
+
+    sync();
+    window.addEventListener('resize', sync);
+    window.addEventListener('orientationchange', sync);
+
+    if (tip) {
+      tip.addEventListener('click', function () {
+        var el = document.documentElement;
+        var req = el.requestFullscreen || el.webkitRequestFullscreen;
+        var after = function () {
+          try {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(function () { /* 忽略 */ });
+            }
+          } catch (e) { /* 忽略 */ }
+          try { localStorage.setItem('hs-rotate-off', '1'); } catch (e) { /* 忽略 */ }
+          if (tip) tip.hidden = true;
+        };
+        if (req) {
+          try {
+            var p = req.call(el);
+            if (p && p.then) p.then(after, after); else after();
+          } catch (e) { after(); }
+        } else { after(); }
+      });
+    }
+  }
+
   /* ---------------- 启动 ---------------- */
   function boot() {
     initState();
+    initOrientation();
 
     var restored = restore();
     buildSlots();

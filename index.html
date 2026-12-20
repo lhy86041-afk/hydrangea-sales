@@ -70,6 +70,16 @@
       var cta = document.querySelector('.cta');
       if (cta) cta.addEventListener('click', function () {
         try { sessionStorage.setItem('hs-entered', '1'); } catch (e) {}
+        /* 数据页表格多，进页面就尽量铺成横屏：点按钮这一下正好是手势 */
+        try { sessionStorage.setItem('hs-want-landscape', '1'); } catch (e) {}
+        try {
+          var el = document.documentElement;
+          var req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (req) {
+            var p = req.call(el);
+            if (p && p.catch) p.catch(function () { /* 不支持就交给页面里的横屏提示 */ });
+          }
+        } catch (e) { /* 忽略 */ }
       });
     })();
   </script>
