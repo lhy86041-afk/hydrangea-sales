@@ -352,6 +352,9 @@
       var n = state.accounts.filter(function (a) { return a.rows.length; }).length;
       var text = $('#uploadMiniText');
       if (text) text.textContent = n + ' 个账号 · 合计 ' + fmt(currentAgg.total) + ' 扎';
+    } else {
+      var old = $('#uploadMiniText');
+      if (old) old.textContent = '';
     }
   }
 
@@ -1129,6 +1132,7 @@
     var t = $('#undoText');
     if (t) t.textContent = text;
     bar.hidden = false;
+    document.body.classList.add('has-undo');
     clearTimeout(undoTimer);
     undoTimer = setTimeout(clearUndo, 20000);
   }
@@ -1137,6 +1141,7 @@
     clearTimeout(undoTimer);
     var bar = $('#undoBar');
     if (bar) bar.hidden = true;
+    document.body.classList.remove('has-undo');
     try { sessionStorage.removeItem(UNDO_KEY); } catch (e) { /* 忽略 */ }
   }
 
@@ -1426,13 +1431,14 @@
       try { localStorage.removeItem(STORE_KEY); } catch (e) {}
       buildSlots();
       notice('');
-      $('#report').hidden = true;
-      $('#btnExport').hidden = true;
       progressEl.hidden = true;
-      syncUploadMini();
+      /* 按「空数据」重算一遍：上传区会摊开成可上传状态，状态条和总览都归零，
+         不会留着「0 个账号 · 合计 536 扎」这种自相矛盾的旧数 */
+      currentAgg = SaleParse.aggregate(state.accounts);
+      renderAll();
       var runBtn = $('#btnRun');
       runBtn.textContent = '开始识别并汇总';
-      showUndo('已清空全部明细（' + fmt(snapshot.total) + ' 扎），20 秒内可以撤销。');
+      showUndo('已清空 ' + fmt(snapshot.total) + ' 扎 · 20 秒内可撤销');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 

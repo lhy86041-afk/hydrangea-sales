@@ -58,6 +58,12 @@
 
     <!-- ============ 上传区 ============ -->
     <section class="card" id="uploadCard">
+      <!-- 清空后的撤销条：误点也救得回来，放最上面一眼能看到 -->
+      <p class="notice notice--undo" id="undoBar" hidden>
+        <span id="undoText">已清空今天的明细。</span>
+        <button class="mini-btn" id="btnUndo" type="button">撤销</button>
+      </p>
+
       <div class="card__head">
         <h2>上传销售截图</h2>
         <span class="badge">寻梦 4 · 花盛锦 2</span>
@@ -81,12 +87,6 @@
       </div>
 
       <p class="notice" id="notice" hidden></p>
-
-      <!-- 清空后的撤销条：误点也救得回来 -->
-      <p class="notice notice--undo" id="undoBar" hidden>
-        <span id="undoText">已清空今天的明细。</span>
-        <button class="mini-btn" id="btnUndo" type="button">撤销</button>
-      </p>
     </section>
 
     <!-- ============ 结果区 ============ -->

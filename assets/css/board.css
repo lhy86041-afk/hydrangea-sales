@@ -1174,6 +1174,14 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  /* 放在上传卡最上面、紧跟页头的第一行：清空后上传区会摊开一整屏，
+     撤销条放在卡片底部就被推到看不见的地方了 */
+  margin: 0 0 14px;
+  animation: undoRise 0.22s ease-out;
+}
+@keyframes undoRise {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .notice--undo[hidden] { display: none; }
 .notice--undo .mini-btn { flex: 0 0 auto; }
@@ -1204,3 +1212,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
 /* 颜色名不在色库里的行：总榜里给一个灰点，别留空 */
 .dot--none { background: var(--ink-ghost); }
+
+/* 撤销浮层：紧凑一行 + 不压住底部按钮 */
+body.has-undo .wrap { padding-bottom: 88px; }
+
+/* 撤销条放在页首，不需要再给底部留白 */
