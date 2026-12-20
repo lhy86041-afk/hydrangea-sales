@@ -959,51 +959,87 @@
     bindTableSync();
   }
 
-  /* ---------------- 横屏：提示 + 尽力锁定 ---------------- */
-  function initOrientation() {
-    var tip = $('#rotateTip');
+  /* ---------------- 横屏：进来就全屏 + 锁横屏 ---------------- */
+  function canLock() {
+    try { return !!(screen.orientation && screen.orientation.lock); } catch (e) { return false; }
+  }
 
-    function portrait() { return window.innerHeight > window.innerWidth; }
+  /* 全屏 + 锁横屏（必须由点击等手势触发） */
+  function goLandscape() {
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    function lock() {
+      if (!canLock()) return Promise.resolve(false);
+      try {
+        return screen.orientation.lock('landscape').then(function () { return true; }, function () { return false; });
+      } catch (e) { return Promise.resolve(false); }
+    }
+    var p = null;
+    if (req) {
+      try { p = req.call(el); } catch (e) { p = null; }
+    }
+    if (p && p.then) return p.then(lock, lock);
+    return lock();
+  }
+
+  function initOrientation() {
+    var overlay = $('#rotateOverlay');
+    var btnGo = $('#btnLandscape');
+    var btnSkip = $('#btnStayPortrait');
+    var text = $('#rotateText');
+
+    function portraitPhone() {
+      return window.innerHeight > window.innerWidth && window.innerWidth < 620;
+    }
+    /* 只在手机上问，电脑上窗口拉窄不打扰 */
+    function touchDevice() {
+      try { return window.matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; }
+    }
     function sync() {
-      if (!tip) return;
-      tip.hidden = !(portrait() && localStorage.getItem('hs-rotate-off') !== '1');
+      if (!overlay) return;
+      var want = localStorage.getItem('hs-rotate-off') !== '1';
+      overlay.hidden = !(touchDevice() && portraitPhone() && want);
     }
 
-    /* 从封面点进来时带了这个标记，能锁就直接锁成横屏 */
+    /* 已经全屏过（比如从封面点进来），直接补一次锁横屏 */
     try {
       if (sessionStorage.getItem('hs-want-landscape') === '1') {
         sessionStorage.removeItem('hs-want-landscape');
-        if (screen.orientation && screen.orientation.lock) {
-          screen.orientation.lock('landscape').catch(function () { /* 不支持就算了，靠提示 */ });
-        }
+        if (canLock()) screen.orientation.lock('landscape').catch(function () { /* 忽略 */ });
       }
     } catch (e) { /* 忽略 */ }
+
+    /* iPhone 之类不支持锁定：改成请用户手动横过来 */
+    if (text && !canLock()) {
+      text.textContent = '总榜是横向排的。当前浏览器不支持自动锁横屏，请关掉系统的「竖屏锁定」再把手机横过来。';
+      if (btnGo) btnGo.textContent = '试试全屏';
+    }
+
+    if (btnGo) {
+      btnGo.addEventListener('click', function () {
+        btnGo.disabled = true;
+        goLandscape().then(function (ok) {
+          btnGo.disabled = false;
+          try { sessionStorage.setItem('hs-entered', '1'); } catch (e) { /* 忽略 */ }
+          if (ok) {
+            try { localStorage.setItem('hs-auto-landscape', '1'); } catch (e) { /* 忽略 */ }
+            if (overlay) overlay.hidden = true;
+          } else {
+            sync();
+          }
+        });
+      });
+    }
+    if (btnSkip) {
+      btnSkip.addEventListener('click', function () {
+        try { localStorage.setItem('hs-rotate-off', '1'); } catch (e) { /* 忽略 */ }
+        if (overlay) overlay.hidden = true;
+      });
+    }
 
     sync();
     window.addEventListener('resize', sync);
     window.addEventListener('orientationchange', sync);
-
-    if (tip) {
-      tip.addEventListener('click', function () {
-        var el = document.documentElement;
-        var req = el.requestFullscreen || el.webkitRequestFullscreen;
-        var after = function () {
-          try {
-            if (screen.orientation && screen.orientation.lock) {
-              screen.orientation.lock('landscape').catch(function () { /* 忽略 */ });
-            }
-          } catch (e) { /* 忽略 */ }
-          try { localStorage.setItem('hs-rotate-off', '1'); } catch (e) { /* 忽略 */ }
-          if (tip) tip.hidden = true;
-        };
-        if (req) {
-          try {
-            var p = req.call(el);
-            if (p && p.then) p.then(after, after); else after();
-          } catch (e) { after(); }
-        } else { after(); }
-      });
-    }
   }
 
   /* ---------------- 启动 ---------------- */

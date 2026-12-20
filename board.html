@@ -54,10 +54,16 @@
 
   <main class="wrap">
 
-    <button class="rotate-tip" id="rotateTip" type="button" hidden>
-      <span class="rotate-tip__icon" aria-hidden="true">⟲</span>
-      横过来看更清楚 · 点这里全屏横屏
-    </button>
+    <!-- 竖屏进来先问一句：横屏看总榜才方便（点一下就全屏 + 锁横屏） -->
+    <div class="rotate-overlay" id="rotateOverlay" hidden>
+      <div class="rotate-overlay__card">
+        <p class="rotate-overlay__icon" aria-hidden="true">⟲</p>
+        <h2>横屏查看更清楚</h2>
+        <p class="rotate-overlay__text" id="rotateText">总榜是横向排的，横过来一眼能看完；点下面的按钮会全屏并锁成横屏。</p>
+        <button class="btn btn--primary" id="btnLandscape" type="button">进入横屏</button>
+        <button class="rotate-overlay__skip" id="btnStayPortrait" type="button">先在竖屏看</button>
+      </div>
+    </div>
 
     <!-- ============ 上传区 ============ -->
     <section class="card" id="uploadCard">
