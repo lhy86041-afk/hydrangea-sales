@@ -262,13 +262,24 @@
     }
   }
 
-  /* ---------------- 总览表：色系 × 平台，点色系展开到具体颜色 ---------------- */
+  /* ---------------- 总览表：色系 × 平台，点色系展开到主要花材 ----------------
+     总览只用来看主要花材够不够，不铺全部颜色；细节去「总榜」看。
+     展开项是人工挑的几个主力色，个别项是两种颜色的合计（「紫」= 紫色 + 浅紫色）。 */
   var FAM_ROWS = [
     { key: 'mixed', name: '杂色' },
     { key: 'pink', name: '粉色' },
     { key: 'blue', name: '蓝色' },
     { key: 'white', name: '白色' }
   ];
+  var FAM_MAIN = {
+    mixed: [
+      { label: '粉紫', colors: ['海粉紫'] },
+      { label: '蓝紫', colors: ['海蓝紫'] },
+      { label: '紫', colors: ['紫色', '浅紫色'] }
+    ],
+    pink: [{ label: '浅粉', colors: ['浅粉色'] }],
+    blue: [{ label: '浅蓝', colors: ['浅蓝色'] }]
+  };
   var famOpen = {};
 
   function renderKpis() {
@@ -310,21 +321,17 @@
       });
       return sum;
     }
-    /* 这个色系里真正卖出过的颜色，按销量从高到低 */
-    function famColors(key) {
-      var out = [];
-      var seen = {};
-      active.forEach(function (a) {
-        a.rows.forEach(function (r) {
-          if (seen[r.color] || SaleParse.familyOf(r.color) !== key) return;
-          var q = colorQty(r.color, active);
-          if (!q) return;
-          seen[r.color] = 1;
-          out.push({ color: r.color, qty: q });
-        });
+    function groupQty(colors, accs) {
+      var s = 0;
+      colors.forEach(function (c) { s += colorQty(c, accs); });
+      return s;
+    }
+    /* 这个色系里挑出来的主要花材（固定顺序，没卖出去的也留一行 0，位置不会跳） */
+    function famMain(key, accs) {
+      var defs = FAM_MAIN[key] || [];
+      return defs.map(function (d) {
+        return { label: d.label, colors: d.colors, qty: groupQty(d.colors, accs || active) };
       });
-      out.sort(function (x, y) { return y.qty - x.qty; });
-      return out;
     }
 
     var html = head + '<table class="fam-table"><thead><tr>' +
@@ -336,13 +343,14 @@
     FAM_ROWS.forEach(function (row) {
       var rowTotal = famQty(row.key, active);
       var pct = total ? Math.round(rowTotal / total * 100) : 0;
-      var colors = famColors(row.key);
-      var open = !!famOpen[row.key] && colors.length > 0;
+      var mains = famMain(row.key);
+      var open = !!famOpen[row.key] && mains.length > 0;
+      var canToggle = mains.length > 0;
 
-      html += '<tr class="fam-row fam-row--' + row.key + (colors.length ? ' is-toggle' : '') + (open ? ' is-open' : '') +
+      html += '<tr class="fam-row fam-row--' + row.key + (canToggle ? ' is-toggle' : '') + (open ? ' is-open' : '') +
           '" data-fam="' + row.key + '">' +
         '<th scope="row">' +
-          (colors.length ? '<span class="caret">▸</span>' : '<span class="caret caret--none"></span>') +
+          (canToggle ? '<span class="caret">▸</span>' : '<span class="caret caret--none"></span>') +
           '<i class="dot dot--' + row.key + '"></i>' + row.name +
           '<span class="fam-row__pct">' + pct + '%</span></th>' +
         platforms.map(function (pf) {
@@ -352,14 +360,18 @@
         '<td class="fam-table__sum' + (rowTotal ? '' : ' zero') + '">' + fmt(rowTotal) + '</td>' +
       '</tr>';
 
-      colors.forEach(function (c) {
-        html += '<tr class="fam-sub fam-sub--' + row.key + '" data-fam="' + row.key + '"' + (open ? '' : ' hidden') + '>' +
-          '<th scope="row">' + esc(c.color) + '</th>' +
+      mains.forEach(function (m) {
+        var isGroup = m.colors.length > 1;
+        html += '<tr class="fam-sub fam-sub--' + row.key + (isGroup ? ' fam-sub--group' : '') +
+            '" data-fam="' + row.key + '"' + (open ? '' : ' hidden') + '>' +
+          '<th scope="row">' + esc(m.label) +
+            (isGroup ? '<span class="fam-sub__of">含' + m.colors.length + '色</span>' : '') +
+          '</th>' +
           platforms.map(function (pf) {
-            var v = colorQty(c.color, accsOf(pf.key));
+            var v = groupQty(m.colors, accsOf(pf.key));
             return '<td class="' + (v ? '' : 'zero') + '">' + fmt(v) + '</td>';
           }).join('') +
-          '<td class="fam-table__sum">' + fmt(c.qty) + '</td>' +
+          '<td class="fam-table__sum">' + fmt(m.qty) + '</td>' +
         '</tr>';
       });
     });
@@ -370,7 +382,8 @@
         active.forEach(function (a) { if ((a.platform || 'xm') === pf.key) s += (a.sum || 0); });
         return '<td>' + fmt(s) + '</td>';
       }).join('') +
-      '<td>' + fmt(total) + '</td></tr></tfoot></table>';
+      '<td>' + fmt(total) + '</td></tr></tfoot></table>' +
+      '<p class="fam-note">展开只列主要花材，其余零散色计入色系合计；想看每个颜色去下面「总榜」。</p>';
 
     $('#kpis').innerHTML = html;
   }
