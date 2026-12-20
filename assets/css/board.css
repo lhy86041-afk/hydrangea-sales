@@ -785,6 +785,52 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   text-align: center;
 }
 
+/* ---------- 总榜视图分段（按平台 / 寻梦 / 花盛锦 / 全部） ---------- */
+.seg {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--fill);
+  border: 1px solid var(--line);
+}
+.seg__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 7px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.18s, background 0.22s var(--ease), box-shadow 0.22s;
+}
+.seg__btn.is-on {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--panel);
+  box-shadow: 0 6px 14px -12px rgba(0, 0, 0, 0.6);
+}
+.seg__btn:active { color: var(--ink); }
+
+/* 列多到要横滑时的一句话 */
+.slide-hint {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-ghost);
+  text-align: center;
+}
+.slide-hint[hidden] { display: none; }
+
+/* 数字等宽，扫读时不会左右跳 */
+.total-table td, .fam-table td, .account-table td { font-variant-numeric: tabular-nums; }
+
 /* ---------- 总榜 ---------- */
 .total-table th, .total-table td { padding: 9px 4px; font-size: 12.5px; }
 .total-table th:first-child, .total-table td:first-child { padding-left: 6px; }
@@ -1114,4 +1160,31 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
 @media (orientation: landscape) and (min-height: 621px) {
   .rotate-overlay { display: none !important; }
+}
+
+/* ---------- 竖屏：表格压紧，四列（颜色 + 两平台 + 合计）一屏看完 ---------- */
+@media (max-width: 619px) {
+  .wrap { padding-left: 12px; padding-right: 12px; }
+  .card { padding-left: 13px; padding-right: 13px; }
+
+  .seg { margin-top: 11px; }
+  .seg__btn { font-size: 11.5px; padding: 7px 2px; }
+
+  .total-table th, .total-table td { padding: 9px 3px; font-size: 12px; }
+  .total-table thead th:nth-child(1) { min-width: 92px; }
+  .total-table td.name { max-width: 108px; padding-left: 2px; }
+  .total-table th.col-acc, .total-table td.col-acc { min-width: 36px; }
+  .total-table th.col-sub, .total-table td.col-sub { min-width: 44px; }
+  .total-table th:last-child, .total-table td:last-child { width: 50px; }
+
+  .fam-table th, .fam-table td { padding: 9px 5px; font-size: 13px; }
+  .fam-table th:first-child, .fam-table td:first-child { padding-left: 4px; }
+  .fam-row__pct { font-size: 10px; }
+
+  .card__hint { font-size: 11px; line-height: 1.75; }
+
+  /* 原图和明细在竖屏挤在一屏里：图矮一点、表高一点，两边都能看到 */
+  .ref-shot__view { height: min(22svh, 200px); }
+  .detail-scroll { max-height: min(46svh, 420px); }
+  .ref-shot__tip { font-size: 10px; }
 }

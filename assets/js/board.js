@@ -17,7 +17,10 @@
     files: [],
     activeTab: 0,
     sort: 'qty',
-    expanded: {}
+    expanded: {},
+    /* 总榜显示哪几列：platform 只看平台小计 / xm 寻梦逐账号 / hsj 花盛锦逐账号 / all 全展开
+       竖屏默认「按平台」，一屏四列就能看完；之前选过就沿用 */
+    totalMode: null
   };
 
   /* 基础工具 */
@@ -59,6 +62,14 @@
     for (var i = 0; i < ACCOUNT_COUNT; i++) state.files.push(null);
     state.activeTab = 0;
     state.expanded = {};
+    /* 总榜默认视图：竖屏先给四列（按平台），横屏/宽屏直接全列；选过的按记忆来 */
+    var savedMode = null;
+    try { savedMode = localStorage.getItem('hs-total-mode'); } catch (e) { /* 忽略 */ }
+    if (savedMode === 'platform' || savedMode === 'xm' || savedMode === 'hsj' || savedMode === 'all') {
+      state.totalMode = savedMode;
+    } else {
+      state.totalMode = window.innerWidth < 620 ? 'platform' : 'all';
+    }
   }
 
   /* ---------------- 本地存储 ---------------- */
@@ -403,17 +414,25 @@
     colors.sort(function (a, b) { return map[b].total - map[a].total; });
 
     /* 列：颜色 | 各寻梦账号 | 寻梦小计 | 各花盛锦账号 | 花盛锦小计 | 合计
-       （空账号不出列；某个平台一个账号都没有就整组不出） */
+       （空账号不出列；某个平台一个账号都没有就整组不出）
+       竖屏默认只出平台小计两列，一屏四列就看得完；想看逐账号再切上方分段 */
+    var mode = state.totalMode || 'all';
     var groups = PLATFORMS.map(function (pf) {
       return {
         pf: pf,
         accs: activeAccounts.filter(function (a) { return (a.platform || 'xm') === pf.key; })
       };
-    }).filter(function (g) { return g.accs.length > 0; });
+    }).filter(function (g) {
+      if (!g.accs.length) return false;
+      if (mode === 'all' || mode === 'platform') return true;
+      return g.pf.key === mode;
+    });
 
     var cols = [];
     groups.forEach(function (g) {
-      g.accs.forEach(function (a) { cols.push({ type: 'acc', acc: a, group: g }); });
+      if (mode !== 'platform') {
+        g.accs.forEach(function (a) { cols.push({ type: 'acc', acc: a, group: g }); });
+      }
       cols.push({ type: 'sub', group: g });
     });
 
@@ -471,6 +490,7 @@
       '<td>' + fmt(agg.total) + '</td></tr></tfoot>';
 
     table.innerHTML = html;
+    syncTotalModes();
 
     $$('.rank-row', table).forEach(function (tr) {
       tr.addEventListener('click', function () {
@@ -479,6 +499,33 @@
         renderTotalTable(currentAgg);
       });
     });
+
+    /* 列多到要横滑时，给一句提示，别让人以为右边的数就是全部 */
+    var sc = table.parentElement;
+    var hint = $('#slideHint');
+    if (sc && hint) {
+      var over = sc.scrollWidth - sc.clientWidth > 4;
+      hint.hidden = !over;
+      sc.classList.toggle('is-slidable', over);
+    }
+  }
+
+  /* 总榜视图分段：竖屏默认「按平台」，想看逐账号再点 */
+  function syncTotalModes() {
+    var box = $('#totalModes');
+    if (!box) return;
+    $$('.seg__btn', box).forEach(function (b) {
+      var on = b.getAttribute('data-mode') === (state.totalMode || 'all');
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+
+  function setTotalMode(mode) {
+    state.totalMode = mode;
+    try { localStorage.setItem('hs-total-mode', mode); } catch (e) { /* 忽略 */ }
+    syncTotalModes();
+    renderTotalTable(currentAgg);
   }
 
   /* ---------------- 选项卡 ---------------- */
@@ -1022,6 +1069,16 @@
 
     $('#btnExport').addEventListener('click', exportCsv);
     $('#btnExportMini').addEventListener('click', exportCsv);
+
+    /* 总榜视图分段（按平台 / 寻梦 / 花盛锦 / 全部） */
+    var modeBox = $('#totalModes');
+    if (modeBox) {
+      modeBox.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('.seg__btn') : null;
+        if (!b) return;
+        setTotalMode(b.getAttribute('data-mode'));
+      });
+    }
     $('#btnReopen').addEventListener('click', function () {
       $('#uploadCard').classList.remove('is-mini');
       $('#uploadMini').hidden = true;

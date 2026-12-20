@@ -138,7 +138,14 @@
           <h2>总榜 · 按颜色</h2>
           <span class="badge badge--muted">按销量排序</span>
         </div>
-        <p class="card__hint">按平台合计（单个账号的明细在上面「分账号明细」里）；点颜色那一行，展开看 A / B / C 级各卖了多少。</p>
+        <div class="seg" id="totalModes" role="tablist" aria-label="总榜显示哪些账号">
+          <button class="seg__btn" type="button" role="tab" data-mode="platform">按平台</button>
+          <button class="seg__btn" type="button" role="tab" data-mode="xm">寻梦</button>
+          <button class="seg__btn" type="button" role="tab" data-mode="hsj">花盛锦</button>
+          <button class="seg__btn" type="button" role="tab" data-mode="all">全部</button>
+        </div>
+        <p class="card__hint">竖屏先看「按平台」两列小计；想知道某个账号卖了多少，点上面的「寻梦 / 花盛锦」；点颜色那一行，展开看 A / B / C 级。</p>
+        <p class="slide-hint" id="slideHint" hidden>← 左右滑动看其余账号 →</p>
         <div class="table-scroll">
           <table class="total-table total-table--acc" id="totalTable"></table>
         </div>
