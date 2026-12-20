@@ -650,6 +650,19 @@
         renderRefShot(true);
       });
     }
+
+    /* 反向联动：点图上的某一行，下面的明细滚到同一行并高亮（点了就两边一起看） */
+    var img = $('#refShotImg');
+    if (img) {
+      img.addEventListener('click', function (e) {
+        var rect = img.getBoundingClientRect();
+        var ih = rect.height;
+        if (!ih) return;
+        var y = (e.clientY - rect.top) / ih;
+        if (y < 0 || y > 1) return;
+        scrollTableTo(y, null);
+      });
+    }
   }
 
   /* ---------------- 分账号明细 ---------------- */
@@ -743,7 +756,10 @@
       var jump = function () {
         var tr = input.closest('tr');
         var pos = tr ? parseFloat(tr.dataset.pos) : NaN;
-        if (!isNaN(pos)) scrollRefTo(pos, parseFloat(tr.dataset.h) || null);
+        if (!isNaN(pos)) {
+          scrollRefTo(pos, parseFloat(tr.dataset.h) || null);
+          markRow(tr);
+        }
       };
       input.addEventListener('focus', jump);
       if (input.tagName === 'SELECT') input.addEventListener('click', jump);
@@ -763,9 +779,19 @@
       tr.addEventListener('click', function (e) {
         if (e.target.closest('input, select, button')) return;
         var pos = parseFloat(tr.dataset.pos);
-        if (!isNaN(pos)) scrollRefTo(pos, parseFloat(tr.dataset.h) || null);
+        if (!isNaN(pos)) {
+          scrollRefTo(pos, parseFloat(tr.dataset.h) || null);
+          markRow(tr);
+        }
       });
     });
+  }
+
+  /* 当前核对到哪一行：表格里高亮这一行，图上同时打色带 */
+  function markRow(tr) {
+    if (!tr) return;
+    $$('#accountTable tbody tr').forEach(function (x) { x.classList.remove('is-line'); });
+    tr.classList.add('is-line');
   }
 
   /* 把对照图滚到某一行（pos 为该行在图中的纵向比例 0~1） */
@@ -823,6 +849,43 @@
 
   /* 表格滚动 → 上图自动跟到同一行（图的滚动条不动，只跟随表格） */
   var syncLock = false;
+  /* 反过来点图时要把表格顶到对应行，这次由代码触发的表格滚动不再回推图片，免得图被拽走 */
+  var syncMuteUntil = 0;
+
+  /* 点图上的某一行 → 下面的明细表滚到同一行并高亮 */
+  function scrollTableTo(pos, band) {
+    var sc = $('#detailScroll');
+    if (!sc) return;
+    var trs = $$('#accountTable tbody tr');
+    if (!trs.length) return;
+
+    var best = null, bd = Infinity;
+    trs.forEach(function (tr) {
+      var p = parseFloat(tr.dataset.pos);
+      if (isNaN(p)) return;
+      var d = Math.abs(p - pos);
+      if (d < bd) { bd = d; best = tr; }
+    });
+    if (!best) return;
+
+    var head = $('#accountTable thead');
+    var headH = head ? head.getBoundingClientRect().height : 0;
+    var scRect = sc.getBoundingClientRect();
+    var trRect = best.getBoundingClientRect();
+    /* 这一行顶到表头下面一点，上下都还能看到相邻几行 */
+    var delta = trRect.top - (scRect.top + headH + 4);
+
+    syncMuteUntil = Date.now() + 900;
+    sc.scrollTop = Math.max(0, sc.scrollTop + delta);
+    markRow(best);
+
+    var bp = parseFloat(best.dataset.pos);
+    var bh = parseFloat(best.dataset.h);
+    if (!isNaN(bp)) {
+      lastMark = { pos: bp, band: isNaN(bh) ? (band || null) : bh };
+      placeMark(lastMark.pos, lastMark.band);
+    }
+  }
 
   function syncTableToRef() {
     var sc = $('#detailScroll');
@@ -854,6 +917,7 @@
     if (!sc) return;
     sc.addEventListener('scroll', function () {
       if (syncLock) return;
+      if (Date.now() < syncMuteUntil) return;
       syncLock = true;
       requestAnimationFrame(function () {
         syncLock = false;
