@@ -284,9 +284,10 @@ html[data-theme="light"] .bg {
   z-index: 2;
 }
 
-/* 识别完成后，上传区收成一行，把屏幕让给「原图 + 明细」对照 */
+/* 识别完成后，上传区收成一行，把屏幕让给「总览 + 原图 + 明细」 */
 #uploadCard.is-mini { padding: 14px 18px; }
-#uploadCard.is-mini .card__head { margin-bottom: 0; }
+#uploadCard.is-mini .card__head { margin-bottom: 8px; }
+#uploadCard.is-mini .card__head .badge { display: none; }
 #uploadCard.is-mini .muted,
 #uploadCard.is-mini .slots,
 #uploadCard.is-mini .row-actions,
