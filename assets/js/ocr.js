@@ -456,6 +456,10 @@
       if (qty == null && l.info.qty != null) qty = l.info.qty;
       var resolved = qty != null && !isNaN(qty);
       var color = l.info.color || '未识别';
+      /* 既没认出颜色、也没读到数量的行，基本都是表头/合计/空行之类的噪声，
+         留着只会让「条数」虚高、和原图对不上，直接丢掉；
+         有颜色但数量没读到的行要保留，那是等人补数字的真数据 */
+      if (color === '未识别' && !resolved) return;
       rows.push({
         color: color,
         grade: l.info.grade,
@@ -467,7 +471,18 @@
         unresolved: !resolved || color === '未识别' || guessed.indexOf(i) > -1
       });
     });
-    return rows;
+
+    /* 同一行有时会被重复检出（叠了两框），按「同类 + 位置几乎重合」去掉重复，
+       否则条数会虚高、合计也会翻倍 */
+    var kept = [];
+    rows.forEach(function (r) {
+      var dup = kept.some(function (k) {
+        return k.color === r.color && k.grade === r.grade &&
+          k.pos != null && r.pos != null && Math.abs(k.pos - r.pos) < 0.012;
+      });
+      if (!dup) kept.push(r);
+    });
+    return kept;
   }
 
   function runNumberPass(ocr, canvas, labels, opts) {

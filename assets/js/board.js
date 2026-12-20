@@ -314,7 +314,8 @@
   function renderTabs() {
     var box = $('#tabs');
     box.innerHTML = state.accounts.map(function (a, i) {
-      return '<button type="button" class="tab' + (i === state.activeTab ? ' is-on' : '') + '" data-tab="' + i + '">' +
+      return '<button type="button" class="tab' + (i === state.activeTab ? ' is-on' : '') + '" data-tab="' + i + '"' +
+        ' title="' + esc(a.name) + '：' + (a.rows.length || 0) + ' 条明细">' +
         esc(a.name) + '<span class="tab__count">' + (a.rows.length || 0) + '</span></button>';
     }).join('');
 
@@ -427,7 +428,7 @@
       });
     }
 
-    html += '</tbody><tfoot><tr><td colspan="2">小计</td><td>' + fmt(sumOf(acc.rows)) + '</td><td></td></tr></tfoot>';
+    html += '</tbody><tfoot><tr><td colspan="2">小计 · ' + rows.length + ' 条</td><td>' + fmt(sumOf(acc.rows)) + '</td><td></td></tr></tfoot>';
     table.innerHTML = html;
 
     bindAccountEvents(acc);
