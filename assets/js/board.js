@@ -721,9 +721,24 @@
     var failed = [];
     var pending = [];
     var seq = Promise.resolve();
+    var engineOk = true;
+
+    /* 先把引擎备好：下载有大进度条和 MB 数，不会看着像卡死 */
+    if (OCR.warmEngine) {
+      showProgress('正在准备识别引擎…', 0);
+      seq = OCR.warmEngine(function (p) {
+        showProgress('正在准备识别引擎… ' + Math.round(p * 100) + '%', p);
+      }, function (msg) {
+        showProgress(msg, 0);
+      }).catch(function (err) {
+        engineOk = false;
+        failed.push('识别引擎（' + (err && err.message ? err.message : '加载失败') + '）');
+      });
+    }
 
     jobs.forEach(function (idx, order) {
       seq = seq.then(function () {
+        if (!engineOk) return null;
         var acc = state.accounts[idx];
         var name = acc.name;
         var isHsj = acc.platform === 'hsj';

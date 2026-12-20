@@ -11,48 +11,141 @@
   var enginePromise = null;
   var engine = null;
 
-  function loadScript(src) {
+  /* 引擎五个文件，第一次总计约 37MB；下载完存进浏览器缓存，下次直接从本地读 */
+  var ASSETS = [
+    { name: 'ocr.bundle.js', size: 10846964 },
+    { name: 'ort-wasm-simd.wasm', size: 10551547 },
+    { name: 'det.onnx', size: 4745517 },
+    { name: 'rec.onnx', size: 10822323 },
+    { name: 'keys.txt', size: 26249 }
+  ];
+  var TOTAL_BYTES = ASSETS.reduce(function (s, a) { return s + a.size; }, 0);
+  var CACHE_NAME = 'hs-ocr-v3';
+
+  function mb(bytes) { return (bytes / 1048576).toFixed(1); }
+
+  function openCache() {
+    if (!global.caches || !global.caches.open) return Promise.resolve(null);
+    return global.caches.open(CACHE_NAME).catch(function () { return null; });
+  }
+
+  /* 一边下载一边回报字节数，好让进度条动起来 */
+  function fetchStream(url, onBytes) {
+    return fetch(url, { cache: 'force-cache' }).then(function (res) {
+      if (!res.ok) throw new Error('网络不稳（' + res.status + '），点「重新识别」再试');
+      if (!res.body || !res.body.getReader) return res.blob();
+      var reader = res.body.getReader();
+      var chunks = [];
+      var got = 0;
+      return (function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return new Blob(chunks);
+          chunks.push(r.value);
+          got += r.value.length;
+          if (onBytes) onBytes(got);
+          return pump();
+        });
+      })();
+    });
+  }
+
+  /* 先查缓存；缓存没有才联网，并顺手存下来 */
+  function getAsset(asset, onBytes) {
+    var url = VENDOR + asset.name;
+    return openCache().then(function (cache) {
+      if (!cache) return fetchStream(url, onBytes);
+      return cache.match(url).then(function (hit) {
+        if (hit) return hit.blob().then(function (b) { if (onBytes) onBytes(b.size); return b; });
+        return fetchStream(url, onBytes).then(function (blob) {
+          try { cache.put(url, new Response(blob)); } catch (e) { /* 配额满了就算了 */ }
+          return blob;
+        });
+      });
+    });
+  }
+
+  function loadScriptFrom(blob) {
     return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(new Blob([blob], { type: 'text/javascript' }));
       var s = document.createElement('script');
-      s.src = src;
+      s.src = url;
       s.async = true;
       s.onload = function () { resolve(); };
-      s.onerror = function () { reject(new Error('识别引擎加载失败，请检查网络后刷新')); };
+      s.onerror = function () { reject(new Error('识别引擎初始化失败，请刷新重试')); };
       document.head.appendChild(s);
     });
   }
 
-  function ensureEngine(onStatus) {
-    if (engine) return Promise.resolve(engine);
+  function ensureEngine(onStatus, onProgress) {
+    if (engine) { if (onProgress) onProgress(1); return Promise.resolve(engine); }
     if (enginePromise) return enginePromise;
 
     enginePromise = (function () {
-      return Promise.resolve().then(function () {
-        if (onStatus) onStatus('正在加载识别引擎（首次约 20MB，之后会缓存）');
+      var blobs = {};
+      var loaded = 0;
+
+      function say(text) { if (onStatus) onStatus(text); }
+      function report() {
+        if (!onProgress) return;
+        onProgress(Math.min(0.99, loaded / TOTAL_BYTES));
+      }
+
+      say('正在准备识别引擎（首次约 37MB，之后直接用缓存）');
+
+      return ASSETS.reduce(function (p, a) {
+        return p.then(function () {
+          var before = loaded;
+          return getAsset(a, function (got) {
+            loaded = before + got;
+            report();
+            if (onStatus) say('正在下载识别引擎 ' + mb(loaded) + ' / ' + mb(TOTAL_BYTES) + 'MB');
+          }).then(function (blob) {
+            blobs[a.name] = blob;
+            loaded = before + blob.size;
+            report();
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        loaded = TOTAL_BYTES;
+        if (onProgress) onProgress(0.99);
+        say('正在启动识别引擎…');
+        return blobs['ocr.bundle.js'].text();
+      }).then(function (code) {
         if (global.PPOcr) return;
-        return loadScript(VENDOR + 'ocr.bundle.js');
+        return loadScriptFrom(code);
       }).then(function () {
         if (!global.PPOcr || !global.PPOcr.Ocr) throw new Error('识别引擎初始化失败');
-        if (onStatus) onStatus('正在载入识别模型…');
+        say('正在载入识别模型…');
+        var ort = global.PPOcr.ort;
+        var modelUrls = {
+          detectionPath: URL.createObjectURL(blobs['det.onnx']),
+          recognitionPath: URL.createObjectURL(blobs['rec.onnx']),
+          dictionaryPath: URL.createObjectURL(blobs['keys.txt'])
+        };
         try {
-          global.PPOcr.ort.env.wasm.wasmPaths = VENDOR;
-          global.PPOcr.ort.env.wasm.numThreads = 1;
+          ort.env.wasm.numThreads = 1;
+          ort.env.wasm.wasmPaths = VENDOR;
         } catch (e) { /* 忽略 */ }
-        return global.PPOcr.Ocr.create({
-          models: {
-            detectionPath: VENDOR + 'det.onnx',
-            recognitionPath: VENDOR + 'rec.onnx',
-            dictionaryPath: VENDOR + 'keys.txt'
-          }
+        /* 先把 wasm 自己的字节喂进去，省一次重复下载；不被支持时退回按路径加载 */
+        return blobs['ort-wasm-simd.wasm'].arrayBuffer().then(function (buf) {
+          try { ort.env.wasm.wasmBinary = buf; } catch (e) { /* 忽略 */ }
+          return global.PPOcr.Ocr.create({ models: modelUrls });
+        }).catch(function () {
+          return global.PPOcr.Ocr.create({ models: modelUrls });
         });
       }).then(function (ocr) {
         engine = ocr;
+        if (onProgress) onProgress(1);
         return ocr;
       });
     })();
 
     enginePromise.catch(function () { enginePromise = null; });
     return enginePromise;
+  }
+
+  function warmEngine(onProgress, onStatus) {
+    return ensureEngine(onStatus, onProgress);
   }
 
   function loadImage(file) {
@@ -147,7 +240,7 @@
   function recognize(file, onProgress, onStatus) {
     var step = function (p) { if (onProgress) onProgress(p); };
 
-    return ensureEngine(onStatus).then(function (ocr) {
+    return ensureEngine(onStatus, onProgress).then(function (ocr) {
       return loadImage(file).then(function (loaded) {
         var canvas = makeBaseCanvas(loaded.img, 1600);
         URL.revokeObjectURL(loaded.url);
@@ -384,7 +477,7 @@
   function recognizeDelivery(file, onProgress, onStatus) {
     var step = function (p) { if (onProgress) onProgress(p); };
 
-    return ensureEngine(onStatus).then(function (ocr) {
+    return ensureEngine(onStatus, onProgress).then(function (ocr) {
       return loadImage(file).then(function (loaded) {
         var canvas = makeBaseCanvas(loaded.img, 1800);
         URL.revokeObjectURL(loaded.url);
@@ -855,6 +948,7 @@
     recognizeDelivery: recognizeDelivery,
     parseDelivery: parseDelivery,
     ensureEngine: ensureEngine,
+    warmEngine: warmEngine,
     isReady: function () { return !!engine; }
   };
 })(window);
