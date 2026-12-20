@@ -5,10 +5,10 @@
   'use strict';
 
   /* 两个平台：寻梦 4 个账号（销售统计截图）+ 花盛锦 2 个账号（送货单截图）
-     账号名用真实店铺名；两个平台上都有「花亿朵」「鲁西」，重名时表头会自动带上平台尾标 */
+     账号名 = 真实店铺名 + 平台后缀（·寻 / ·盛）；两个平台都有「花亿朵」「鲁西」，靠后缀区分 */
   var PLATFORMS = [
-    { key: 'xm', label: '寻梦', count: 4, hint: '「销售统计」截图', names: ['花亿朵', '鲁西', '禧朵', '宇间'] },
-    { key: 'hsj', label: '花盛锦', count: 2, hint: '「送货单」截图', names: ['花亿朵', '鲁西'] }
+    { key: 'xm', label: '寻梦', sfx: '寻', count: 4, hint: '「销售统计」截图', names: ['花亿朵·寻', '鲁西·寻', '禧朵·寻', '宇间·寻'] },
+    { key: 'hsj', label: '花盛锦', sfx: '盛', count: 2, hint: '「送货单」截图', names: ['花亿朵·盛', '鲁西·盛'] }
   ];
   var ACCOUNT_COUNT = 4 + 2;
   /* 老版本存下来的默认名，恢复数据时换成新名字，用户自己改过的名字不动 */
@@ -55,6 +55,19 @@
   }
   function platformMeta(key) {
     return key === 'hsj' ? PLATFORMS[1] : PLATFORMS[0];
+  }
+  /* 账号名的平台后缀：花亿朵·寻 / 花亿朵·盛。
+     老存档里的「花亿朵」「寻梦一」这类名字进来时，先去掉旧后缀再按平台补上，保证 6 个账号都带后缀 */
+  function withSuffix(name, platform) {
+    var sfx = platformMeta(platform).sfx;
+    var base = String(name == null ? '' : name).replace(/\s*[·・][寻盛]\s*$/, '').trim();
+    if (!base) base = '账号';
+    return base + '·' + sfx;
+  }
+  /* 表头/选项卡里把名字拆成「店名 + 后缀」，后缀单独排一行，窄列也放得下 */
+  function nameParts(name) {
+    var m = String(name == null ? '' : name).match(/^(.*?)\s*[·・]\s*([寻盛])$/);
+    return m ? { base: m[1], sfx: m[2] } : { base: String(name == null ? '' : name), sfx: '' };
   }
 
   function initState() {
@@ -105,7 +118,7 @@
       var hasData = false;
       data.accounts.forEach(function (a, i) {
         if (i >= ACCOUNT_COUNT || !state.accounts[i]) return;
-        if (a.name) state.accounts[i].name = LEGACY_NAMES[a.name] || a.name;
+        if (a.name) state.accounts[i].name = withSuffix(LEGACY_NAMES[a.name] || a.name, state.accounts[i].platform || a.platform);
         if (a.platform) state.accounts[i].platform = a.platform;
         if (Array.isArray(a.rows)) {
           state.accounts[i].rows = a.rows.filter(function (r) {
@@ -171,10 +184,15 @@
 
       var nameInput = $('[data-role="name"]', wrap);
       nameInput.addEventListener('input', function () {
-        state.accounts[i].name = nameInput.value.trim() || ('账号' + (i + 1));
+        /* 用户改名时也自动补上平台后缀（·寻 / ·盛），6 个账号始终带着后缀 */
+        state.accounts[i].name = withSuffix(nameInput.value.trim() || ('账号' + (i + 1)), platformOf(i));
         save();
         renderTabs();
         renderTotalTable(currentAgg);
+      });
+      /* 失焦后把补好后缀的名字回填到输入框，看得见改成了什么 */
+      nameInput.addEventListener('blur', function () {
+        nameInput.value = state.accounts[i].name;
       });
 
       var fileInput = $('[data-role="file"]', wrap);
@@ -434,10 +452,7 @@
     var colors = Object.keys(map);
     colors.sort(function (a, b) { return map[b].total - map[a].total; });
 
-    var nameCount = {};
-    activeAccounts.forEach(function (a) { nameCount[a.name] = (nameCount[a.name] || 0) + 1; });
-
-    /* 列：颜色 | 各寻梦账号 | 寻梦小计 | 各花盛锦账号 | 花盛锦小计 | 合计
+    /* 列顺序：颜色 | 各寻梦账号 | 寻梦小计 | 各花盛锦账号 | 花盛锦小计 | 合计
        （空账号不出列；某个平台一个账号都没有就整组不出）
        竖屏默认只出平台小计两列，一屏四列就看得完；想看逐账号再切上方分段 */
     var mode = state.totalMode || 'all';
@@ -469,10 +484,10 @@
 
     function colHead(col) {
       if (col.type !== 'acc') return '<th class="col-sub">' + esc(col.group.pf.label) + '</th>';
-      /* 两个平台都有「花亿朵」「鲁西」这种重名：表头补一个小尾标区分 */
-      var dup = nameCount[col.acc.name] > 1;
-      var tag = dup ? '<i class="col-acc__pf">' + (col.group.pf.key === 'xm' ? '寻' : '盛') + '</i>' : '';
-      return '<th class="col-acc">' + esc(col.acc.name) + tag + '</th>';
+      /* 店名太长放不进窄列：后缀「寻 / 盛」单独排第二行 */
+      var np = nameParts(col.acc.name);
+      var tag = np.sfx ? '<i class="col-acc__pf">' + np.sfx + '</i>' : '';
+      return '<th class="col-acc">' + esc(np.base) + tag + '</th>';
     }
     function colCell(col, perMap, dashZero) {
       var v = colValue(col, perMap);
@@ -557,15 +572,11 @@
   /* ---------------- 选项卡 ---------------- */
   function renderTabs() {
     var box = $('#tabs');
-    var tabNameCount = {};
-    state.accounts.forEach(function (a) { tabNameCount[a.name] = (tabNameCount[a.name] || 0) + 1; });
     box.innerHTML = state.accounts.map(function (a, i) {
-      /* 两个平台同名时，选项卡上也补一个小尾标，避免点错 */
-      var dup = tabNameCount[a.name] > 1;
-      var tag = dup ? '<i class="tab__pf">' + (a.platform === 'hsj' ? '盛' : '寻') + '</i>' : '';
+      /* 店名带平台后缀（花亿朵·寻），选项卡直接显示全名，和上传区、总榜一致 */
       return '<button type="button" class="tab' + (i === state.activeTab ? ' is-on' : '') + '" data-tab="' + i + '"' +
-        ' title="' + esc(a.name) + (dup ? '（' + platformMeta(a.platform).label + '）' : '') + '：' + (a.rows.length || 0) + ' 条明细">' +
-        esc(a.name) + tag + '<span class="tab__count">' + (a.rows.length || 0) + '</span></button>';
+        ' title="' + esc(a.name) + '：' + (a.rows.length || 0) + ' 条明细">' +
+        esc(a.name) + '<span class="tab__count">' + (a.rows.length || 0) + '</span></button>';
     }).join('');
 
     $$('.tab', box).forEach(function (btn) {
@@ -1026,6 +1037,7 @@
     var activeCount = {};
     active.forEach(function (a) { activeCount[a.name] = (activeCount[a.name] || 0) + 1; });
     function colLabel(a) {
+      /* 账号名本身已经带「·寻 / ·盛」，正常不会重名；万一用户改成同名，再补平台名 */
       return activeCount[a.name] > 1 ? a.name + '（' + platformMeta(a.platform).label + '）' : a.name;
     }
     lines.push('品种,等级,' + active.map(colLabel).join(',') + ',合计');
@@ -1069,7 +1081,7 @@
       if (!window.DEMO_ACCOUNTS) return;
       window.DEMO_ACCOUNTS.forEach(function (src, i) {
         if (!state.accounts[i]) return;
-        state.accounts[i].name = src.name;
+        state.accounts[i].name = withSuffix(src.name, platformOf(i));
         state.accounts[i].rows = src.rows.map(function (r) {
           return { color: r.color, grade: r.grade, qty: r.qty };
         });
