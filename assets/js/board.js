@@ -4,7 +4,12 @@
 (function () {
   'use strict';
 
-  var ACCOUNT_COUNT = 4;
+  /* 两个平台：寻梦 4 个账号（销售统计截图）+ 花盛锦 2 个账号（送货单截图） */
+  var PLATFORMS = [
+    { key: 'xm', label: '寻梦', count: 4, hint: '「销售统计」截图', names: ['寻梦一', '寻梦二', '寻梦三', '寻梦四'] },
+    { key: 'hsj', label: '花盛锦', count: 2, hint: '「送货单」截图', names: ['花盛锦一', '花盛锦二'] }
+  ];
+  var ACCOUNT_COUNT = 4 + 2;
   var STORE_KEY = 'hydrangea-sales-v1';
 
   var state = {
@@ -15,7 +20,7 @@
     expanded: {}
   };
 
-  /* ---------------- 基础工具 ---------------- */
+  /* 基础工具 */
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
@@ -34,12 +39,24 @@
     return n;
   }
 
+  function platformOf(i) {
+    return i >= PLATFORMS[0].count ? PLATFORMS[1].key : PLATFORMS[0].key;
+  }
+  function platformMeta(key) {
+    return key === 'hsj' ? PLATFORMS[1] : PLATFORMS[0];
+  }
+
   function initState() {
     state.accounts = [];
-    for (var i = 0; i < ACCOUNT_COUNT; i++) {
-      state.accounts.push({ id: i, name: '账号' + ['一', '二', '三', '四'][i], rows: [] });
-    }
-    state.files = [null, null, null, null];
+    var idx = 0;
+    PLATFORMS.forEach(function (pf) {
+      pf.names.forEach(function (nm) {
+        state.accounts.push({ id: idx, name: nm, platform: pf.key, rows: [] });
+        idx++;
+      });
+    });
+    state.files = [];
+    for (var i = 0; i < ACCOUNT_COUNT; i++) state.files.push(null);
     state.activeTab = 0;
     state.expanded = {};
   }
@@ -52,7 +69,7 @@
       try {
         var payload = {
           accounts: state.accounts.map(function (a) {
-            return { id: a.id, name: a.name, rows: a.rows };
+            return { id: a.id, name: a.name, platform: a.platform, rows: a.rows };
           })
         };
         localStorage.setItem(STORE_KEY, JSON.stringify(payload));
@@ -70,6 +87,7 @@
       data.accounts.forEach(function (a, i) {
         if (i >= ACCOUNT_COUNT || !state.accounts[i]) return;
         if (a.name) state.accounts[i].name = a.name;
+        if (a.platform) state.accounts[i].platform = a.platform;
         if (Array.isArray(a.rows)) {
           state.accounts[i].rows = a.rows.filter(function (r) {
             return r && r.color && r.grade;
@@ -85,25 +103,45 @@
 
   /* ---------------- 上传槽位 ---------------- */
   var slotsEl = $('#slots');
-  var thumbUrls = [null, null, null, null];
+  var thumbUrls = [];
 
   function buildSlots() {
     slotsEl.innerHTML = '';
-    state.accounts.forEach(function (acc, i) {
-      var wrap = document.createElement('div');
-      wrap.className = 'slot';
-      wrap.dataset.i = String(i);
-      wrap.innerHTML =
-        '<input class="slot__name" data-role="name" maxlength="8" value="' + esc(acc.name) + '" aria-label="账号名称">' +
-        '<label class="slot__drop">' +
-          '<input type="file" accept="image/*" data-role="file" aria-label="上传截图">' +
-          '<div class="slot__thumb"><span>＋ 选择截图</span></div>' +
-          '<div class="slot__state">未上传</div>' +
-        '</label>' +
-        '<button type="button" class="slot__clear" data-role="clear" aria-label="移除">×</button>';
+    thumbUrls = [];
+    for (var k = 0; k < ACCOUNT_COUNT; k++) thumbUrls.push(null);
 
-      slotsEl.appendChild(wrap);
+    PLATFORMS.forEach(function (pf, pi) {
+      var group = document.createElement('div');
+      group.className = 'slot-group';
+
+      var head = document.createElement('p');
+      head.className = 'slot-group__head';
+      head.innerHTML = '<span>' + esc(pf.label) + '</span><em>' + esc(pf.hint) + '</em>';
+      group.appendChild(head);
+
+      var grid = document.createElement('div');
+      grid.className = 'slot-group__grid' + (pf.count > 2 ? ' slot-group__grid--wide' : '');
+
+      var start = pi === 0 ? 0 : PLATFORMS[0].count;
+      for (var i = start; i < start + pf.count; i++) {
+        var acc = state.accounts[i];
+        var wrap = document.createElement('div');
+        wrap.className = 'slot';
+        wrap.dataset.i = String(i);
+        wrap.innerHTML =
+          '<input class="slot__name" data-role="name" maxlength="8" value="' + esc(acc.name) + '" aria-label="账号名称">' +
+          '<label class="slot__drop">' +
+            '<input type="file" accept="image/*" data-role="file" aria-label="上传截图">' +
+            '<div class="slot__thumb"><span>＋ 选择截图</span></div>' +
+            '<div class="slot__state">未上传</div>' +
+          '</label>' +
+          '<button type="button" class="slot__clear" data-role="clear" aria-label="移除">×</button>';
+        grid.appendChild(wrap);
+      }
+      group.appendChild(grid);
+      slotsEl.appendChild(group);
     });
+
     bindSlotEvents();
     state.accounts.forEach(function (a, i) { updateSlot(i); });
   }
@@ -239,7 +277,7 @@
     $('#kpis').innerHTML = html;
   }
 
-  /* ---------------- 总榜：按 13 个颜色分组，点开看 A/B/C ---------------- */
+  /* ---------------- 总榜：按颜色分组（寻梦 / 花盛锦 分平台列），点开看 A/B/C ---------------- */
   function renderTotalTable(agg) {
     if (!agg) return;
     var table = $('#totalTable');
@@ -263,8 +301,23 @@
     var colors = Object.keys(map);
     colors.sort(function (a, b) { return map[b].total - map[a].total; });
 
+    /* 账号多了（6 个）手机上放不下，总榜按平台合计：寻梦 | 花盛锦 | 合计，
+       单个账号的明细仍在上面「分账号明细」里 */
+    var cols = PLATFORMS.map(function (pf) {
+      return {
+        pf: pf,
+        accs: activeAccounts.filter(function (a) { return (a.platform || 'xm') === pf.key; })
+      };
+    }).filter(function (c) { return c.accs.length > 0; });
+
+    function sumBy(c, perMap) {
+      var s = 0;
+      c.accs.forEach(function (a) { s += perMap[a.id] || 0; });
+      return s;
+    }
+
     var html = '<thead><tr><th>颜色</th>' +
-      activeAccounts.map(function (a) { return '<th>' + esc(a.name) + '</th>'; }).join('') +
+      cols.map(function (c) { return '<th>' + esc(c.pf.label) + '</th>'; }).join('') +
       '<th>合计</th></tr></thead><tbody>';
 
     colors.forEach(function (color, idx) {
@@ -277,8 +330,8 @@
           '<span class="dot dot--' + famKey + '"></span>' +
           '<span class="rank">' + (idx + 1) + '</span>' + esc(color) +
         '</td>';
-      activeAccounts.forEach(function (a) {
-        var v = row.per[a.id] || 0;
+      cols.forEach(function (c) {
+        var v = sumBy(c, row.per);
         html += '<td class="' + (v ? '' : 'zero') + '">' + (v ? fmt(v) : '–') + '</td>';
       });
       html += '<td class="sum">' + fmt(row.total) + '</td></tr>';
@@ -287,8 +340,8 @@
         var it = row.grades[g];
         html += '<tr class="sub-row sub-row--grade" data-sub="' + esc(color) + '"' + (open ? '' : ' hidden') + '>' +
           '<td class="name"><span class="grade-tag ' + g.toLowerCase() + '">' + g + '</span><span class="sub-row__grade">级</span></td>' +
-          activeAccounts.map(function (a) {
-            var v = it ? (it.per[a.id] || 0) : 0;
+          cols.map(function (c) {
+            var v = it ? sumBy(c, it.per) : 0;
             return '<td class="' + (v ? '' : 'zero') + '">' + (v ? fmt(v) : '–') + '</td>';
           }).join('') +
           '<td class="sum">' + (it ? fmt(it.qty) : '–') + '</td></tr>';
@@ -296,7 +349,11 @@
     });
 
     html += '</tbody><tfoot><tr><td>合计</td>' +
-      activeAccounts.map(function (a) { return '<td>' + fmt(a.sum || 0) + '</td>'; }).join('') +
+      cols.map(function (c) {
+        var s = 0;
+        c.accs.forEach(function (a) { s += a.sum || 0; });
+        return '<td>' + fmt(s) + '</td>';
+      }).join('') +
       '<td>' + fmt(agg.total) + '</td></tr></tfoot>';
 
     table.innerHTML = html;
@@ -667,10 +724,13 @@
 
     jobs.forEach(function (idx, order) {
       seq = seq.then(function () {
-        var name = state.accounts[idx].name;
+        var acc = state.accounts[idx];
+        var name = acc.name;
+        var isHsj = acc.platform === 'hsj';
         showProgress('正在识别「' + name + '」（' + (order + 1) + '/' + jobs.length + '）…', order / jobs.length);
 
-        return OCR.recognize(state.files[idx], function (p) {
+        var parse = isHsj ? OCR.recognizeDelivery : OCR.recognize;
+        return parse(state.files[idx], function (p) {
           var overall = (order + p) / jobs.length;
           showProgress('正在识别「' + name + '」' + Math.round(p * 100) + '%', overall);
         }, function (msg) {
@@ -701,6 +761,19 @@
     seq.then(function () {
       save();
       recompute();
+
+      /* 当前这个账号没数据（比如只传了花盛锦的两张），就自动跳到有数据的第一个账号 */
+      if (!state.accounts[state.activeTab] || !state.accounts[state.activeTab].rows.length) {
+        for (var ai = 0; ai < state.accounts.length; ai++) {
+          if (state.accounts[ai].rows.length) {
+            state.activeTab = ai;
+            renderTabs();
+            renderRefShot();
+            renderAccountTable();
+            break;
+          }
+        }
+      }
       var totRows = 0; var totSum = 0;
       state.accounts.forEach(function (a) {
         totRows += a.rows.length;
@@ -754,10 +827,10 @@
     lines.push('色系,数量(扎)');
     (agg.families || []).forEach(function (f) { lines.push([f.label, f.qty].join(',')); });
     lines.push('');
-    lines.push('账号,颜色,等级,数量(扎)');
+    lines.push('账号,平台,颜色,等级,数量(扎)');
     state.accounts.forEach(function (a) {
       a.rows.forEach(function (r) {
-        lines.push([a.name, r.color, r.grade, r.qty].join(','));
+        lines.push([a.name, platformMeta(a.platform).label, r.color, r.grade, r.qty].join(','));
       });
     });
 
@@ -781,6 +854,7 @@
     $('#btnDemo').addEventListener('click', function () {
       if (!window.DEMO_ACCOUNTS) return;
       window.DEMO_ACCOUNTS.forEach(function (src, i) {
+        if (!state.accounts[i]) return;
         state.accounts[i].name = src.name;
         state.accounts[i].rows = src.rows.map(function (r) {
           return { color: r.color, grade: r.grade, qty: r.qty };
@@ -791,7 +865,7 @@
       nameInputs.forEach(function (input, i) { input.value = state.accounts[i].name; });
       save();
       recompute();
-      notice('已载入示例数据（来自四张截图）。真实使用请点各账号框上传自己的截图。');
+      notice('已载入示例数据（寻梦 4 个账号 + 花盛锦 2 个账号）。真实使用请点各账号框上传自己的截图。');
     });
 
     $('#btnReset').addEventListener('click', function () {

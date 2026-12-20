@@ -163,13 +163,31 @@ html[data-theme="light"] .bg {
 
 /* ---------- 上传槽位 ---------- */
 .slots {
+  margin: 16px 0 4px;
+}
+.slot-group + .slot-group { margin-top: 16px; }
+.slot-group__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 2px 8px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--ink-dim);
+}
+.slot-group__head em {
+  font-style: normal;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-ghost);
+}
+.slot-group__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin: 16px 0 4px;
 }
 @media (min-width: 640px) {
-  .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .slot-group__grid--wide { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .slot {
@@ -827,6 +845,23 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .total-table--acc .sub-row__blank { border-bottom: 0; }
 .total-table--acc .sub-row__grade { font-size: 10.5px; color: var(--ink-faint); }
 .total-table--acc .sub-row td.sum { color: var(--ink); font-weight: 500; }
+
+/* 六个账号：颜色列钉在左边、合计列钉在右边，中间的账号列左右滑 */
+.total-table th:nth-child(1), .total-table td:nth-child(1) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--panel-2);
+  box-shadow: 12px 0 16px -16px var(--stick-shadow);
+}
+.total-table thead th:nth-child(1) { background: var(--thead); z-index: 4; }
+.total-table tbody tr:nth-child(even) td:nth-child(1) { background: var(--fill); }
+.total-table tfoot td:nth-child(1) { background: var(--tfoot); }
+.total-table--acc .rank-row.is-open td:nth-child(1) { background: var(--accent-soft); }
+.total-table--acc .sub-row td:nth-child(1) { background: var(--fill); }
+.total-table td.name { max-width: 86px; }
+.total-table th, .total-table td { min-width: 42px; }
+.total-table thead th:nth-child(1) { min-width: 96px; }
 
 /* 卡片内提示 */
 .card__hint {

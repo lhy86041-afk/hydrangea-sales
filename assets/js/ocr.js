@@ -214,6 +214,210 @@
     });
   }
 
+  /* ---------------- 花盛锦「送货单」版式 ----------------
+     版式：花材 | 单价(元) | 成熟度 | 长度(cm) | 等级 | 数量
+     检测常把「2.82 中熟 60-70cm A级 3」整行并成一块，
+     所以用「带 A/B/C 级的那一块」当行锚点，从它里面取等级和数量（等级后面最后一个数），
+     再在同一行的上下边界里，把最左列的花材（可能折成「绣球-海粉」+「色」两块）拼回来 */
+  function boostContrast(data) {
+    for (var i = 0; i < data.length; i += 4) {
+      var v = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+      var n = v > 205 ? 255 : Math.max(0, Math.round(v * 0.55));
+      data[i] = data[i + 1] = data[i + 2] = n;
+      data[i + 3] = 255;
+    }
+    return data;
+  }
+
+  var GRADE_ANY = /([ABC4689])\s*[级級汲极]/;
+
+  function gradeOf(ch) {
+    return { '4': 'A', '8': 'B', '6': 'C', '9': 'C' }[ch] || ch;
+  }
+
+  function parseDelivery(leftTexts, midTexts, W, H) {
+    function boxes(list, dx) {
+      return (list || []).map(function (t) {
+        var b = t.box || [];
+        var xs = b.map(function (p) { return p[0]; });
+        return {
+          text: String(t.text || '').replace(/\s+/g, ''),
+          x0: Math.min.apply(null, xs) + (dx || 0),
+          y: yCenter(b),
+          h: boxHeight(b)
+        };
+      }).filter(function (b) { return b.text; });
+    }
+
+    /* 左列只留「绣球-xx色」这种花材行，表头、状态栏、底部导航一律不要 */
+    var raw = boxes(leftTexts).filter(function (b) {
+      if (/\d/.test(b.text) || /cm|级|元/.test(b.text)) return false;
+      return /绣球/.test(b.text) || /色$/.test(b.text);
+    }).sort(function (a, b) { return a.y - b.y; });
+
+    /* 花材折成「绣球-海粉」+「色」两行时合并成一条 */
+    var labels = [];
+    raw.forEach(function (b) {
+      var prev = labels[labels.length - 1];
+      if (prev && !/色$/.test(prev.text) && prev.text.length + b.text.length <= 8 &&
+          b.y - prev.y < Math.max(prev.h, b.h) * 1.9 && /色$/.test(b.text)) {
+        prev.text += b.text;
+        prev.h = Math.max(prev.h, b.h);
+      } else {
+        labels.push({ text: b.text, y: b.y, h: b.h });
+      }
+    });
+
+    /* 只检出一个「色」字的孤儿块，贴回上一行的色名 */
+    for (var li = labels.length - 1; li > 0; li--) {
+      if (labels[li].text === '色' || labels[li].text === '色色') {
+        for (var lj = li - 1; lj >= 0; lj--) {
+          if (!/色$/.test(labels[lj].text) && labels[li].y - labels[lj].y < labels[lj].h * 3) {
+            labels[lj].text += '色';
+            labels.splice(li, 1);
+            break;
+          }
+        }
+      }
+    }
+
+    /* 少读一个「色」字的，补上后能落进词库就补（只在这确实有改善时才动） */
+    labels.forEach(function (l) {
+      if (/色$/.test(l.text)) return;
+      if (global.SaleParse.matchColor(l.text).color) return;
+      if (global.SaleParse.matchColor(l.text + '色').color) l.text += '色';
+    });
+
+    /* 右侧只留带「X级」的行锚点（等级后面那个数就是数量） */
+    var anchors = boxes(midTexts, W * 0.42).filter(function (b) {
+      if (/花材|单价|成熟度|长度|等级|数量|截单/.test(b.text)) return false;
+      return GRADE_ANY.test(b.text);
+    }).sort(function (a, b) { return a.y - b.y; });
+
+    var rows = [];
+    anchors.forEach(function (a) {
+      var m = a.text.match(GRADE_ANY);
+      var grade = gradeOf(m[1]);
+      var after = a.text.slice(m.index + m[0].length);
+      var nums = after.match(/\d{1,4}/g);
+      var qty = nums && nums.length ? parseInt(nums[nums.length - 1], 10) : null;
+      if (qty == null) {
+        var side = boxes(midTexts, W * 0.42).filter(function (b) {
+          return /^\d{1,4}$/.test(b.text) && Math.abs(b.y - a.y) < a.h * 0.8;
+        })[0];
+        if (side) qty = parseInt(side.text, 10);
+      }
+
+      /* 同一高度上最近的花材行就是这一行的品种 */
+      var pick = null, bd = Infinity;
+      labels.forEach(function (l) {
+        var d = Math.abs(l.y - a.y);
+        if (d < bd) { bd = d; pick = l; }
+      });
+      if (!pick || bd > a.h * 1.4) return;
+
+      var mc = global.SaleParse.matchColor(pick.text);
+      var color = mc.color || '未识别';
+
+      rows.push({
+        color: color,
+        grade: grade,
+        qty: qty == null ? 0 : qty,
+        pos: Math.max(0, Math.min(1, a.y / H)),
+        h: Math.max(0.01, Math.min(0.2, (a.h * 2) / H)),
+        unresolved: (color === '未识别') || qty == null,
+        raw: pick.text
+      });
+    });
+
+    return rows;
+  }
+
+  /* 从画布裁一个矩形并按倍数放大（数量格子太小，放大后再读一次） */
+  function cropBox(canvas, x0, y0, x1, y1, scale) {
+    var left = Math.max(0, Math.round(x0));
+    var top = Math.max(0, Math.round(y0));
+    var w = Math.max(6, Math.round(x1 - left));
+    var h = Math.max(6, Math.round(y1 - top));
+    var out = document.createElement('canvas');
+    out.width = w * scale;
+    out.height = h * scale;
+    var ctx = out.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(canvas, left, top, w, h, 0, 0, out.width, out.height);
+    var data = ctx.getImageData(0, 0, out.width, out.height).data;
+    return { data: data, width: out.width, height: out.height };
+  }
+
+  /* 数量列没读出来的行，按行高裁一小块放大 4 倍再读一次 */
+  function fillDeliveryQtys(ocr, canvas, rows) {
+    var todo = rows.filter(function (r) { return !r.qty; });
+    if (!todo.length) return Promise.resolve(rows);
+    var W = canvas.width, H = canvas.height;
+
+    var seq = Promise.resolve();
+    todo.forEach(function (r) {
+      seq = seq.then(function () {
+        var cy = r.pos * H;
+        var half = Math.max(30, r.h * H * 1.4);
+        var reg = cropBox(canvas, W * 0.74, cy - half, W, cy + half, 4);
+        return ocr.detect(reg).then(function (res) {
+          var pick = null;
+          (res.texts || []).forEach(function (t) {
+            var s = String(t.text || '').replace(/[^\d]/g, '');
+            if (!s) return;
+            var v = parseInt(s, 10);
+            if (v > 0 && v < 10000 && pick == null) pick = v;
+          });
+          if (pick != null) {
+            r.qty = pick;
+            r.unresolved = r.color === '未识别';
+          }
+        }).catch(function () { /* 读不到就留给人改 */ });
+      });
+    });
+    return seq.then(function () { return rows; });
+  }
+
+  function recognizeDelivery(file, onProgress, onStatus) {
+    var step = function (p) { if (onProgress) onProgress(p); };
+
+    return ensureEngine(onStatus).then(function (ocr) {
+      return loadImage(file).then(function (loaded) {
+        var canvas = makeBaseCanvas(loaded.img, 1800);
+        URL.revokeObjectURL(loaded.url);
+        var W = canvas.width;
+
+        /* 花材列很窄（折两行），等级和数量在最右两列；
+           只裁这两条竖带分别识别，中间的单价/成熟度/长度不进来干扰 */
+        var leftImg = cropRegion(canvas, 0, W * 0.24);
+        var midImg = cropRegion(canvas, W * 0.54, W);
+
+        step(0.3);
+        if (onStatus) onStatus('正在识别花材名称…');
+
+        return ocr.detect(leftImg).then(function (resL) {
+          step(0.6);
+          if (onStatus) onStatus('正在识别等级与数量…');
+          return ocr.detect(midImg).then(function (resR) {
+            if (global.OCR_DEBUG) {
+              global.__OCR_DELIVERY = { left: resL.texts || [], mid: resR.texts || [] };
+            }
+            var rows = parseDelivery(resL.texts || [], resR.texts || [], W, canvas.height);
+            step(0.75);
+            if (onStatus) onStatus('复核数量…');
+            return fillDeliveryQtys(ocr, canvas, rows);
+          });
+        });
+      });
+    }).then(function (rows) {
+      step(1);
+      return { rows: rows };
+    });
+  }
+
   /* 投票裁决：同一行多次识别结果里，票数最多者胜；票数相同视为未定 */
   function decide(v) {
     if (!v || !v.length) return null;
@@ -648,6 +852,8 @@
 
   global.OCR = {
     recognize: recognize,
+    recognizeDelivery: recognizeDelivery,
+    parseDelivery: parseDelivery,
     ensureEngine: ensureEngine,
     isReady: function () { return !!engine; }
   };

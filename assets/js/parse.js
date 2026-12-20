@@ -5,23 +5,45 @@
 (function (global) {
   'use strict';
 
-  /* 官方词库：13 种颜色 × 3 个等级。识别结果只允许落在这 39 种组合里，
+  /* 官方词库：14 种颜色 × 3 个等级。识别结果只允许落在这 42 种组合里，
      落不进来的一律标「未识别」交给人工确认，绝不猜 */
   var COLORS = [
     '浅粉色', '深粉色', '海粉色', '天粉色', '海粉紫',
     '浅蓝色', '深蓝色', '海蓝色', '天蓝色', '海蓝紫',
-    '浅紫色', '紫色', '白色'
+    '浅紫色', '紫色', '白色', '随机色'
   ];
 
   var GRADES = ['A', 'B', 'C'];
 
-  /* 色系归类：13 种颜色归入 4 个色系，用于 KPI 总览 */
+  /* 色系归类：14 种颜色归入 4 个色系，用于 KPI 总览 */
   var FAMILIES = [
     { key: 'blue', label: '蓝色总销量', colors: ['浅蓝色', '深蓝色', '海蓝色', '天蓝色'], short: '浅蓝 · 深蓝 · 海蓝 · 天蓝' },
     { key: 'pink', label: '粉色总销量', colors: ['浅粉色', '深粉色', '海粉色', '天粉色'], short: '浅粉 · 深粉 · 海粉 · 天粉' },
-    { key: 'mixed', label: '杂色总销量', colors: ['浅紫色', '紫色', '海蓝紫', '海粉紫'], short: '浅紫 · 紫 · 海蓝紫 · 海粉紫' },
+    { key: 'mixed', label: '杂色总销量', colors: ['浅紫色', '紫色', '海蓝紫', '海粉紫', '随机色'], short: '浅紫 · 紫 · 海蓝紫 · 海粉紫 · 随机' },
     { key: 'white', label: '白色总销量', colors: ['白色'], short: '白色' }
   ];
+
+  /* 平台别名：花盛锦的叫法和寻梦不一样，统一成同一套色名，
+     这样两个平台的销量才能并进同一张总榜 */
+  var ALIASES = {
+    '粉紫': '海粉紫',
+    '粉紫色': '海粉紫',
+    '深紫': '紫色',
+    '深紫色': '紫色',
+    '小海蓝': '海蓝色',
+    '小海蓝色': '海蓝色',
+    '随机': '随机色',
+    '随机色花': '随机色'
+  };
+
+  function canonicalColor(raw) {
+    var s = String(raw == null ? '' : raw)
+      .replace(/绣球/g, '')
+      .replace(/[·•・.。,，、:：_\-—+\s|｜()（）]/g, '')
+      .replace(/[级級汲极]/g, '');
+    if (ALIASES[s]) return ALIASES[s];
+    return s;
+  }
 
   function familyOf(color) {
     for (var i = 0; i < FAMILIES.length; i++) {
@@ -69,7 +91,7 @@
   /* 词库约束匹配：把一个可能读错的色名，吸附到最接近的合法色名
      返回 {color, score, exact}；太模糊或几个候选打平，就返回空串交给用户手选 */
   function matchColor(raw) {
-    var s = (raw || '')
+    var s = canonicalColor(raw)
       .replace(/[·•・.。,，、:：_\-—+\s|｜()（）]/g, '')
       .replace(/绣球/g, '')
       .replace(/[级級汲极]/g, '')
@@ -277,7 +299,9 @@
     COLORS: COLORS,
     GRADES: GRADES,
     FAMILIES: FAMILIES,
+    ALIASES: ALIASES,
     familyOf: familyOf,
+    canonicalColor: canonicalColor,
     parseText: parseText,
     parseBlocks: parseBlocks,
     parseLine: parseLine,
