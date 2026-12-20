@@ -923,6 +923,7 @@
 
     var failed = [];
     var pending = [];
+    var checks = [];
     var seq = Promise.resolve();
     var engineOk = true;
 
@@ -969,6 +970,14 @@
             });
             var todo = res.rows.filter(function (r) { return r.unresolved; }).length;
             if (todo) pending.push(name + ' ' + todo + ' 行');
+            /* 送货单底部自带合计：识别总和跟它对不上就提醒（多半是漏行或数量读错） */
+            if (res.declared) {
+              var got = sumOf(state.accounts[idx].rows);
+              if (got !== res.declared) {
+                checks.push(name + '：识别 ' + got + ' 扎，送货单写 ' + res.declared + ' 扎，差 ' +
+                  Math.abs(got - res.declared) + ' 扎');
+              }
+            }
           } else {
             failed.push(name);
           }
@@ -1019,6 +1028,9 @@
       }
       if (pending.length) {
         msgs.push(pending.join('、') + ' 有格子标成了黄色：那是机器没把握的数字（可能填了估值），点进去核对一下就能定稿。');
+      }
+      if (checks.length) {
+        msgs.push(checks.join('；') + '。数量可能读错或漏了一行，对照原图核一下。');
       }
       notice(msgs.join(' '));
     });
