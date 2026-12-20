@@ -56,13 +56,6 @@
     </a>
   </main>
 
-  <p class="rotate-hint" id="rotateHint" hidden>
-    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-      <rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M9.6 19.4h4.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </svg>    <span>点一下屏幕，横屏看全</span>
-  </p>
-
   <script>
     /* 封面图按当前主题取一张（只加载一张） */
     (function () {
@@ -73,54 +66,10 @@
       var meta = document.getElementById('metaTheme');
       if (meta) meta.setAttribute('content', t === 'light' ? '#f7f3ef' : '#08060c');
 
-      /* ---------- 横屏：封面也按横屏设计，进来点一下就全屏锁横 ---------- */
-      function canLock() {
-        try { return !!(screen.orientation && screen.orientation.lock); } catch (e) { return false; }
-      }
-      function portraitPhone() { return window.innerHeight > window.innerWidth && window.innerWidth < 620; }
-      /* 只在手机上折腾，电脑上窗口拉窄不打扰 */
-      function touchDevice() {
-        try { return window.matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; }
-      }
-      function goLandscape() {
-        var el = document.documentElement;
-        var req = el.requestFullscreen || el.webkitRequestFullscreen;
-        var p = null;
-        try { p = req ? req.call(el) : null; } catch (e) { p = null; }
-        return Promise.resolve(p).catch(function () {}).then(function () {
-          if (!canLock()) return;
-          return screen.orientation.lock('landscape').then(function () {
-            /* 记住：数据页进来就不用再问一遍 */
-            try { localStorage.setItem('hs-auto-landscape', '1'); } catch (e) { /* 忽略 */ }
-          }, function () { /* 不支持就安静失败 */ });
-        }).catch(function () {});
-      }
-
-      var hint = document.getElementById('rotateHint');
-      function syncHint() {
-        if (!hint) return;
-        hint.hidden = !(touchDevice() && portraitPhone());
-      }
-      syncHint();
-      window.addEventListener('resize', syncHint);
-      window.addEventListener('orientationchange', syncHint);
-
-      /* 第一次点按就是手势：顺手全屏并锁横屏；之后从全屏退出再点，也会补回来 */
-      document.addEventListener('pointerdown', function (e) {
-        var tn = e.target;
-        if (tn && tn.closest && tn.closest('.theme-btn')) return;
-        if (!touchDevice()) return;
-        if (document.fullscreenElement && !portraitPhone()) return;
-        goLandscape();
-      }, true);
-
       /* 从封面进入才允许看数据页：直接打开 board.html 会被送回封面 */
       var cta = document.querySelector('.cta');
       if (cta) cta.addEventListener('click', function () {
-        try { sessionStorage.setItem('hs-entered', '1'); } catch (e) {}
-        /* 数据页表格多，进页面就尽量铺成横屏：点按钮这一下正好是手势 */
-        try { sessionStorage.setItem('hs-want-landscape', '1'); } catch (e) {}
-        goLandscape();
+        try { sessionStorage.setItem('hs-entered', '1'); } catch (e) { /* 忽略 */ }
       });
     })();
   </script>
