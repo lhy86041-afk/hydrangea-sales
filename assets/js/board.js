@@ -724,12 +724,14 @@
     var engineOk = true;
 
     /* 先把引擎备好：下载有大进度条和 MB 数，不会看着像卡死 */
+    var dlPct = 0;
     if (OCR.warmEngine) {
       showProgress('正在准备识别引擎…', 0);
       seq = OCR.warmEngine(function (p) {
+        dlPct = p;
         showProgress('正在准备识别引擎… ' + Math.round(p * 100) + '%', p);
       }, function (msg) {
-        showProgress(msg, 0);
+        showProgress(msg, dlPct);
       }).catch(function (err) {
         engineOk = false;
         failed.push('识别引擎（' + (err && err.message ? err.message : '加载失败') + '）');

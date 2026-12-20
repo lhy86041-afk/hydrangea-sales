@@ -22,7 +22,7 @@
   var TOTAL_BYTES = ASSETS.reduce(function (s, a) { return s + a.size; }, 0);
   var CACHE_NAME = 'hs-ocr-v3';
 
-  function mb(bytes) { return (bytes / 1048576).toFixed(1); }
+  function mb(bytes) { return (bytes / 1000000).toFixed(1); }
 
   function openCache() {
     if (!global.caches || !global.caches.open) return Promise.resolve(null);
