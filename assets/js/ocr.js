@@ -29,35 +29,69 @@
     return global.caches.open(CACHE_NAME).catch(function () { return null; });
   }
 
-  /* 一边下载一边回报字节数，好让进度条动起来 */
+  /* 同一个仓库的多个下载源：先试最快的 CDN，慢或不通就自动换下一个，最后回落到本站 */
+  var MIRRORS = [
+    'https://fastly.jsdelivr.net/gh/lhy86041-afk/hydrangea-sales@main/assets/vendor/ocr/',
+    'https://gcore.jsdelivr.net/gh/lhy86041-afk/hydrangea-sales@main/assets/vendor/ocr/',
+    VENDOR
+  ];
+
+  /* 一边下载一边回报字节数；首字节或中途长时间没动静就换源 */
   function fetchStream(url, onBytes) {
-    return fetch(url, { cache: 'force-cache' }).then(function (res) {
-      if (!res.ok) throw new Error('网络不稳（' + res.status + '），点「重新识别」再试');
-      if (!res.body || !res.body.getReader) return res.blob();
+    var ctl = new AbortController();
+    var idle = null;
+    function disarm() { if (idle) { clearTimeout(idle); idle = null; } }
+    function arm(ms) {
+      disarm();
+      idle = setTimeout(function () { try { ctl.abort(); } catch (e) { /* 忽略 */ } }, ms);
+    }
+    arm(12000);
+
+    return fetch(url, { cache: 'force-cache', signal: ctl.signal }).then(function (res) {
+      if (!res.ok) throw new Error('网络不稳（' + res.status + '）');
+      if (!res.body || !res.body.getReader) { disarm(); return res.blob(); }
       var reader = res.body.getReader();
       var chunks = [];
       var got = 0;
+      arm(12000);
       return (function pump() {
         return reader.read().then(function (r) {
-          if (r.done) return new Blob(chunks);
+          if (r.done) { disarm(); return new Blob(chunks); }
           chunks.push(r.value);
           got += r.value.length;
           if (onBytes) onBytes(got);
+          /* 已经拿到 300KB 还没停就不再看门狗，避免正常慢速被误杀 */
+          if (got < 300000) arm(12000); else disarm();
           return pump();
         });
       })();
+    }).then(function (blob) {
+      disarm();
+      return blob;
+    }, function (err) {
+      disarm();
+      throw err;
     });
   }
 
-  /* 先查缓存；缓存没有才联网，并顺手存下来 */
+  /* 先查缓存；缓存没有就按顺序试下载源，成功后存进缓存 */
   function getAsset(asset, onBytes) {
-    var url = VENDOR + asset.name;
+    var cacheKey = VENDOR + asset.name;
+
+    function fromMirror(i) {
+      if (i >= MIRRORS.length) return Promise.reject(new Error('识别引擎下载失败，换个网络再试'));
+      return fetchStream(MIRRORS[i] + asset.name, onBytes).catch(function () {
+        if (onBytes) onBytes(0);
+        return fromMirror(i + 1);
+      });
+    }
+
     return openCache().then(function (cache) {
-      if (!cache) return fetchStream(url, onBytes);
-      return cache.match(url).then(function (hit) {
+      if (!cache) return fromMirror(0);
+      return cache.match(cacheKey).then(function (hit) {
         if (hit) return hit.blob().then(function (b) { if (onBytes) onBytes(b.size); return b; });
-        return fetchStream(url, onBytes).then(function (blob) {
-          try { cache.put(url, new Response(blob)); } catch (e) { /* 配额满了就算了 */ }
+        return fromMirror(0).then(function (blob) {
+          try { cache.put(cacheKey, new Response(blob)); } catch (e) { /* 配额满了就算了 */ }
           return blob;
         });
       });
