@@ -19,10 +19,14 @@
     '账号五': '花亿朵', '账号六': '鲁西'
   };
   var STORE_KEY = 'hydrangea-sales-v1';
+  var UNDO_KEY = 'hs-undo-clear';
 
   var state = {
     accounts: [],
     files: [],
+    /* 每个账号的原图小样存在 IndexedDB 里，这里只记元信息（文件名/时间），
+       刷新后用它在明细旁边把原图取回来 */
+    shotMeta: [],
     activeTab: 0,
     sort: 'qty',
     expanded: {},
@@ -81,6 +85,8 @@
     });
     state.files = [];
     for (var i = 0; i < ACCOUNT_COUNT; i++) state.files.push(null);
+    state.shotMeta = [];
+    for (var j = 0; j < ACCOUNT_COUNT; j++) state.shotMeta.push(null);
     state.activeTab = 0;
     state.expanded = {};
     /* 总榜默认视图：竖屏先给四列（按平台），横屏/宽屏直接全列；选过的按记忆来 */
@@ -100,9 +106,12 @@
     saveTimer = setTimeout(function () {
       try {
         var payload = {
+          v: 2,
           accounts: state.accounts.map(function (a) {
             return { id: a.id, name: a.name, platform: a.platform, rows: a.rows };
-          })
+          }),
+          /* 只存「哪张图对应哪个账号 + 时间」，图本身在 IndexedDB */
+          shots: state.shotMeta.map(function (m) { return m ? { name: m.name, ts: m.ts } : null; })
         };
         localStorage.setItem(STORE_KEY, JSON.stringify(payload));
       } catch (e) { /* 隐私模式忽略 */ }
@@ -115,6 +124,12 @@
       if (!raw) return false;
       var data = JSON.parse(raw);
       if (!data || !Array.isArray(data.accounts)) return false;
+      /* v1 的老存档只有 accounts，照旧读；v2 起多一张 shots 名单 */
+      if (Array.isArray(data.shots)) {
+        data.shots.forEach(function (m, i) {
+          if (m && typeof m.ts === 'number') state.shotMeta[i] = { name: m.name || '', ts: m.ts };
+        });
+      }
       var hasData = false;
       data.accounts.forEach(function (a, i) {
         if (i >= ACCOUNT_COUNT || !state.accounts[i]) return;
@@ -217,11 +232,63 @@
     thumbUrls[i] = URL.createObjectURL(file);
     updateSlot(i);
     renderRefShot();
+    persistShot(i, file);
+  }
+
+  /* 原图缩成宽 ≤1000 的 JPEG 存进 IndexedDB：约 150~250KB，
+     刷新或第二天打开还能把原图取回来对照，内存里也不用一直挂着 File */
+  function persistShot(i, file) {
+    if (!window.ShotStore || !file || !/^image\//.test(file.type || '')) return;
+    makeShotBlob(file).then(function (blob) {
+      if (!blob) return null;
+      return ShotStore.put(i, blob, { name: file.name || '', ts: Date.now() });
+    }).then(function (meta) {
+      if (!meta) return;
+      state.shotMeta[i] = { name: meta.name, ts: meta.ts };
+      save();
+      if (i === state.activeTab) renderRefShot(true);
+    }).catch(function () { /* 存不了就只保留本次会话的对照 */ });
+  }
+
+  function makeShotBlob(file) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var MAX_W = 1000;
+          var ow = img.naturalWidth || MAX_W;
+          var oh = img.naturalHeight || MAX_W;
+          var scale = Math.min(1, MAX_W / ow);
+          var w = Math.max(1, Math.round(ow * scale));
+          var h = Math.max(1, Math.round(oh * scale));
+          var cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          var cx = cv.getContext('2d');
+          cx.fillStyle = '#fff';           /* 透明截图垫白底，JPEG 才不会把字压成黑块 */
+          cx.fillRect(0, 0, w, h);
+          cx.drawImage(img, 0, 0, w, h);
+          cv.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            resolve(blob || null);
+          }, 'image/jpeg', 0.75);
+        } catch (e) {
+          URL.revokeObjectURL(url);
+          resolve(null);
+        }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
   }
 
   function clearSlot(i) {
     state.files[i] = null;
     if (thumbUrls[i]) { URL.revokeObjectURL(thumbUrls[i]); thumbUrls[i] = null; }
+    state.shotMeta[i] = null;
+    if (window.ShotStore) ShotStore.del(i);
+    save();
     updateSlot(i);
     renderRefShot();
   }
@@ -272,19 +339,19 @@
     syncUploadMini();
   }
 
-  /* 有识别结果后，把上传区收成一行，让「原图 + 明细」占满一屏 */
+  /* 有数据就把上传区收成一行：每天进来先看的是总览，不是上传框。
+     注意只看「有没有数」，不看「有没有选中的图片」——刷新后图片没了，数据还在，也不该再摊开一整屏 */
   function syncUploadMini() {
-    var hasFile = state.files.some(Boolean);
-    var show = hasFile && currentAgg && currentAgg.total > 0;
+    var hasData = !!(currentAgg && currentAgg.total > 0);
     var card = $('#uploadCard');
     var mini = $('#uploadMini');
-    if (card) card.classList.toggle('is-mini', !!show);
+    if (card) card.classList.toggle('is-mini', hasData);
     if (!mini) return;
-    mini.hidden = !show;
-    if (show) {
-      var n = state.files.filter(Boolean).length;
+    mini.hidden = !hasData;
+    if (hasData) {
+      var n = state.accounts.filter(function (a) { return a.rows.length; }).length;
       var text = $('#uploadMiniText');
-      if (text) text.textContent = n + ' 个账号已识别 · 合计 ' + fmt(currentAgg.total) + ' 扎';
+      if (text) text.textContent = n + ' 个账号 · 合计 ' + fmt(currentAgg.total) + ' 扎';
     }
   }
 
@@ -408,8 +475,21 @@
         active.forEach(function (a) { if ((a.platform || 'xm') === pf.key) s += (a.sum || 0); });
         return '<td>' + fmt(s) + '</td>';
       }).join('') +
-      '<td>' + fmt(total) + '</td></tr></tfoot></table>' +
-      '<p class="fam-note">展开只列主要花材，其余零散色计入色系合计；想看每个颜色去下面「总榜」。</p>';
+      '<td>' + fmt(total) + '</td></tr></tfoot></table>';
+
+    /* 一行自检：四个色系加起来必须等于总合计。对不上只可能是颜色名没落进色库 */
+    var famSum = (agg.families || []).reduce(function (s, f) { return s + (f.qty || 0); }, 0);
+    var unknown = Math.max(0, total - famSum);
+    if (unknown > 0) {
+      html += '<p class="fam-check is-warn">色系合计 ' + fmt(famSum) + ' 扎，另有 <b>' + fmt(unknown) + ' 扎</b>' +
+        (agg.unclassifiedRows ? '（' + agg.unclassifiedRows + ' 行）' : '') +
+        '的颜色名不在色库里，没算进上面四个色系。' +
+        '<button type="button" class="mini-btn" data-jump-unknown="1">去明细里改</button></p>';
+    } else {
+      html += '<p class="fam-check">四个色系合计 ' + fmt(famSum) + ' 扎，与总合计一致。</p>';
+    }
+
+    html += '<p class="fam-note">展开只列主要花材，其余零散色计入色系合计；想看每个颜色去下面「总榜」。</p>';
 
     $('#kpis').innerHTML = html;
   }
@@ -418,6 +498,10 @@
     var card = $('#kpis');
     if (!card) return;
     card.addEventListener('click', function (e) {
+      /* 「去明细里改」：跳到第一个颜色名不在色库里的账号和那一行 */
+      var jump = e.target.closest ? e.target.closest('[data-jump-unknown]') : null;
+      if (jump) { jumpToUnknownColor(); return; }
+
       var tr = e.target.closest ? e.target.closest('.fam-row[data-fam]') : null;
       if (!tr || !tr.classList.contains('is-toggle')) return;
       var key = tr.getAttribute('data-fam');
@@ -426,6 +510,34 @@
       tr.classList.toggle('is-open', open);
       $$('.fam-sub[data-fam="' + key + '"]', card).forEach(function (sub) { sub.hidden = !open; });
     });
+  }
+
+  /* 找到第一个「颜色名不在色库」的行，切到那个账号并把行滚到眼前、光标放进颜色格 */
+  function jumpToUnknownColor() {
+    var idx = -1;
+    var rowId = -1;
+    state.accounts.forEach(function (a, i) {
+      if (idx > -1) return;
+      a.rows.forEach(function (r, j) {
+        if (rowId > -1) return;
+        if (r.color && !SaleParse.familyOf(r.color)) { idx = i; rowId = j; }
+      });
+    });
+    if (idx < 0) return;
+
+    state.activeTab = idx;
+    renderTabs();
+    renderRefShot();
+    renderAccountTable();
+
+    var tr = $$('#accountTable tbody tr')[rowId];
+    if (!tr) return;
+    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var input = $('.cell--name', tr);
+    if (input) {
+      markRow(tr);
+      setTimeout(function () { input.focus(); input.select(); }, 260);
+    }
   }
 
   /* ---------------- 总榜：按颜色分组（寻梦 / 花盛锦 分平台列），点开看 A/B/C ---------------- */
@@ -506,7 +618,7 @@
 
       html += '<tr class="rank-row' + (open ? ' is-open' : '') + '" data-color="' + esc(color) + '">' +
         '<td class="name"><span class="caret">▸</span>' +
-          '<span class="dot dot--' + famKey + '"></span>' +
+          '<span class="dot dot--' + (famKey || 'none') + '"></span>' +
           '<span class="rank">' + (idx + 1) + '</span>' + esc(color) +
         '</td>';
       cols.forEach(function (c) { html += colCell(c, row.per, true); });
@@ -597,26 +709,62 @@
   function renderRefShot(keepView) {
     var box = $('#refShot');
     var img = $('#refShotImg');
-    var view = $('#refShotView');
     if (!box || !img) return;
 
-    var file = state.files[state.activeTab];
-    if (!file) {
-      box.hidden = true;
-      img.removeAttribute('src');
+    var i = state.activeTab;
+    var file = state.files[i];
+    var meta = state.shotMeta[i];
+    /* 缓存键带上原图指纹：同名同大小但内容不同的图不会被误当成同一张 */
+    var key = file
+      ? 'f:' + file.name + ':' + file.size + ':' + (file.lastModified || 0)
+      : (meta ? 's:' + meta.ts : '');
+
+    if (!key) { hideRef(); return; }
+
+    if (img.dataset.for === key) { showRef(keepView); return; }
+
+    if (file) {
+      attachShot(key, URL.createObjectURL(file), keepView);
       return;
     }
 
-    if (img.dataset.for !== file.name + file.size) {
-      if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
-      var url = URL.createObjectURL(file);
-      img.src = url;
-      img.dataset.url = url;
-      img.dataset.for = file.name + file.size;
-      refOpen = true;
-      refZoom = 1;
-    }
+    /* 刷新/第二天进来：图在 IndexedDB 里，取出来接着对照 */
+    if (!window.ShotStore) { hideRef(); return; }
+    ShotStore.get(i).then(function (rec) {
+      if (i !== state.activeTab) return;          /* 期间切了账号，别把别人的图塞过来 */
+      if (state.files[i]) return;                 /* 期间又选了新图，以新图为准 */
+      if (!rec || !rec.blob) { hideRef(); return; }
+      attachShot(key, URL.createObjectURL(rec.blob), keepView);
+    }).catch(function () { hideRef(); });
+  }
 
+  function hideRef() {
+    var box = $('#refShot');
+    var img = $('#refShotImg');
+    if (!box || !img) return;
+    box.hidden = true;
+    img.removeAttribute('src');
+    img.dataset.for = '';
+    if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); delete img.dataset.url; }
+  }
+
+  function attachShot(key, url, keepView) {
+    var img = $('#refShotImg');
+    if (!img) { URL.revokeObjectURL(url); return; }
+    if (img.dataset.url && img.dataset.url !== url) URL.revokeObjectURL(img.dataset.url);
+    img.dataset.url = url;
+    img.dataset.for = key;
+    img.src = url;
+    refOpen = true;
+    refZoom = 1;
+    showRef(keepView);
+  }
+
+  function showRef(keepView) {
+    var box = $('#refShot');
+    var img = $('#refShotImg');
+    var view = $('#refShotView');
+    if (!box || !img) return;
     box.hidden = false;
     box.classList.toggle('is-collapsed', !refOpen);
     img.style.width = (refOpen ? refZoom * 100 : 100) + '%';
@@ -728,8 +876,12 @@
           }
         } else if (f === 'grade') row.grade = input.value;
         else {
-          row.color = (input.value || '').trim() || row.color;
-          // 从「未识别」改成合法色名后，去掉黄色提醒
+          var raw = (input.value || '').trim();
+          /* 手输的颜色名先过一遍别名表：粉紫 → 海粉紫、深紫色 → 紫色，
+             这样两个平台的口径不会被手输带歪；认不出来的保留原文并标黄 */
+          var fixed = raw ? (SaleParse.canonicalColor(raw) || raw) : row.color;
+          row.color = fixed || row.color;
+          if (raw && fixed !== raw) input.value = fixed;
           var known = SaleParse.COLORS.indexOf(row.color) > -1;
           if (known) {
             input.classList.remove('is-todo');
@@ -737,6 +889,7 @@
             if (row.unresolved) row.unresolved = false;
           } else {
             input.classList.add('is-todo');
+            input.setAttribute('title', '「' + row.color + '」不在色库里，会算进总账但不会进四个色系；点一下从列表里选一个');
           }
         }
 
@@ -966,6 +1119,72 @@
     el.textContent = msg;
   }
 
+  /* ---------------- 清空后的撤销 ---------------- */
+  var undoTimer = null;
+  var lastUndoFiles = null;
+
+  function showUndo(text) {
+    var bar = $('#undoBar');
+    if (!bar) return;
+    var t = $('#undoText');
+    if (t) t.textContent = text;
+    bar.hidden = false;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(clearUndo, 20000);
+  }
+
+  function clearUndo() {
+    clearTimeout(undoTimer);
+    var bar = $('#undoBar');
+    if (bar) bar.hidden = true;
+    try { sessionStorage.removeItem(UNDO_KEY); } catch (e) { /* 忽略 */ }
+  }
+
+  function restoreUndo() {
+    var raw = null;
+    try { raw = sessionStorage.getItem(UNDO_KEY); } catch (e) { /* 忽略 */ }
+    if (!raw) return false;
+    var snap = null;
+    try { snap = JSON.parse(raw); } catch (e) { return false; }
+    if (!snap || !Array.isArray(snap.accounts)) return false;
+
+    state.accounts.forEach(function (a, i) {
+      var src = snap.accounts[i];
+      if (!src) return;
+      if (src.name) a.name = withSuffix(src.name, a.platform || src.platform);
+      if (Array.isArray(src.rows)) {
+        a.rows = src.rows.map(function (r) {
+          return {
+            color: r.color, grade: r.grade, qty: clampNum(r.qty),
+            pos: typeof r.pos === 'number' ? r.pos : null,
+            h: typeof r.h === 'number' ? r.h : null
+          };
+        });
+      }
+    });
+
+    /* 图片还在内存里：恢复引用并补回缩略图地址 */
+    if (lastUndoFiles) {
+      state.files = lastUndoFiles.slice();
+      state.files.forEach(function (f, i) {
+        if (f && !thumbUrls[i]) thumbUrls[i] = URL.createObjectURL(f);
+      });
+    }
+    if (Array.isArray(snap.shots)) {
+      snap.shots.forEach(function (m, i) {
+        if (m && typeof m.ts === 'number') state.shotMeta[i] = { name: m.name || '', ts: m.ts };
+      });
+    }
+
+    var nameInputs = $$('.slot__name', slotsEl);
+    nameInputs.forEach(function (input, i) { input.value = state.accounts[i].name; });
+
+    save();
+    recompute();
+    notice('');
+    return true;
+  }
+
   /* ---------------- 识别流程 ---------------- */
   var running = false;
 
@@ -1170,7 +1389,39 @@
       notice('已载入示例数据（寻梦 4 个账号 + 花盛锦 2 个账号）。真实使用请点各账号框上传自己的截图。');
     });
 
+    /* 清空：第一下只是「上膛」，3 秒内再点一次才真清；清完给 20 秒撤销 */
+    var resetArm = null;
     $('#btnReset').addEventListener('click', function () {
+      var btn = $('#btnReset');
+      if (!resetArm) {
+        btn.classList.add('is-danger');
+        btn.textContent = '再点一次清空';
+        resetArm = setTimeout(function () {
+          resetArm = null;
+          btn.classList.remove('is-danger');
+          btn.textContent = '清空';
+        }, 3000);
+        return;
+      }
+      clearTimeout(resetArm);
+      resetArm = null;
+      btn.classList.remove('is-danger');
+      btn.textContent = '清空';
+
+      /* 清空前把当前明细整份存进 sessionStorage，撤销时原样放回。
+         先收掉上一次的撤销条（它会删掉旧快照），再写这次的快照 */
+      clearUndo();
+      var snapshot = {
+        total: currentAgg ? currentAgg.total : 0,
+        shots: state.shotMeta.map(function (m) { return m ? { name: m.name, ts: m.ts } : null; }),
+        accounts: state.accounts.map(function (a) {
+          return { name: a.name, platform: a.platform, rows: a.rows.map(function (r) { return { color: r.color, grade: r.grade, qty: r.qty, pos: r.pos, h: r.h }; }) };
+        })
+      };
+      try { sessionStorage.setItem(UNDO_KEY, JSON.stringify(snapshot)); } catch (e) { /* 忽略 */ }
+      /* 图片本身留在内存里，撤销时连缩略图和原图对照一起回来 */
+      lastUndoFiles = state.files.slice();
+
       initState();
       try { localStorage.removeItem(STORE_KEY); } catch (e) {}
       buildSlots();
@@ -1181,6 +1432,7 @@
       syncUploadMini();
       var runBtn = $('#btnRun');
       runBtn.textContent = '开始识别并汇总';
+      showUndo('已清空全部明细（' + fmt(snapshot.total) + ' 扎），20 秒内可以撤销。');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
@@ -1193,6 +1445,15 @@
 
     $('#btnExport').addEventListener('click', exportCsv);
     $('#btnExportMini').addEventListener('click', exportCsv);
+
+    var undoBtn = $('#btnUndo');
+    if (undoBtn) {
+      undoBtn.addEventListener('click', function () {
+        var ok = restoreUndo();
+        clearUndo();
+        if (!ok) notice('没有可撤销的清空记录。');
+      });
+    }
 
     /* 总榜视图分段（按平台 / 寻梦 / 花盛锦 / 全部） */
     var modeBox = $('#totalModes');
@@ -1213,122 +1474,42 @@
     bindFamToggle();
   }
 
-  /* ---------------- 横屏：进来就全屏 + 锁横屏 ---------------- */
-  function canLock() {
-    try { return !!(screen.orientation && screen.orientation.lock); } catch (e) { return false; }
-  }
-
-  /* 全屏 + 锁横屏（必须由点击等手势触发） */
-  function goLandscape() {
-    var el = document.documentElement;
-    var req = el.requestFullscreen || el.webkitRequestFullscreen;
-    function lock() {
-      if (!canLock()) return Promise.resolve(false);
-      try {
-        return screen.orientation.lock('landscape').then(function () { return true; }, function () { return false; });
-      } catch (e) { return Promise.resolve(false); }
-    }
-    var p = null;
-    if (req) {
-      try { p = req.call(el); } catch (e) { p = null; }
-    }
-    if (p && p.then) return p.then(lock, lock);
-    return lock();
-  }
-
-  function initOrientation() {
-    var overlay = $('#rotateOverlay');
-    var btnGo = $('#btnLandscape');
-    var btnSkip = $('#btnStayPortrait');
-    var text = $('#rotateText');
-
-    function portraitPhone() {
-      return window.innerHeight > window.innerWidth && window.innerWidth < 620;
-    }
-    /* 只在手机上问，电脑上窗口拉窄不打扰 */
-    function touchDevice() {
-      try { return window.matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; }
-    }
-    function sync() {
-      if (!overlay) return;
-      var want = localStorage.getItem('hs-rotate-off') !== '1';
-      var auto = localStorage.getItem('hs-auto-landscape') === '1';
-      /* 已经答应过横屏、而且浏览器支持锁定：不再挡一屏，直接等第一次点按自动锁 */
-      var quiet = auto && canLock();
-      overlay.hidden = !(touchDevice() && portraitPhone() && want && !quiet);
-    }
-
-    /* 选完图片会退出全屏，横屏也就丢了；之后任何一次点按都自动补回来 */
-    document.addEventListener('pointerdown', function () {
-      if (localStorage.getItem('hs-auto-landscape') !== '1') return;
-      if (localStorage.getItem('hs-rotate-off') === '1') return;
-      if (!document.fullscreenElement || portraitPhone()) goLandscape();
-    }, true);
-
-    /* 选完图片立刻试一次（有些浏览器允许，不行就等下一次点按） */
-    document.addEventListener('change', function (e) {
-      var t = e.target;
-      if (t && t.type === 'file' && localStorage.getItem('hs-auto-landscape') === '1') goLandscape();
-    }, true);
-
-    /* 已经全屏过（比如从封面点进来），直接补一次锁横屏 */
+  /* ---------------- 旧版横屏设置清理 ----------------
+     数据页现在是竖屏版式，横屏遮罩与「选图自动全屏」都已移除；
+     只把老浏览器里残留的几个开关清掉，免得下次换设备还带着旧行为 */
+  function cleanupLegacyLandscape() {
     try {
-      if (sessionStorage.getItem('hs-want-landscape') === '1') {
-        sessionStorage.removeItem('hs-want-landscape');
-        if (canLock()) screen.orientation.lock('landscape').catch(function () { /* 忽略 */ });
-      }
+      localStorage.removeItem('hs-auto-landscape');
+      localStorage.removeItem('hs-rotate-off');
+      sessionStorage.removeItem('hs-want-landscape');
     } catch (e) { /* 忽略 */ }
-
-    /* iPhone 之类不支持锁定：改成请用户手动横过来 */
-    if (text && !canLock()) {
-      text.textContent = '总榜是横向排的。当前浏览器不支持自动锁横屏，请关掉系统的「竖屏锁定」再把手机横过来。';
-      if (btnGo) btnGo.textContent = '试试全屏';
-    }
-
-    if (btnGo) {
-      btnGo.addEventListener('click', function () {
-        btnGo.disabled = true;
-        goLandscape().then(function (ok) {
-          btnGo.disabled = false;
-          try { sessionStorage.setItem('hs-entered', '1'); } catch (e) { /* 忽略 */ }
-          if (ok) {
-            try { localStorage.setItem('hs-auto-landscape', '1'); } catch (e) { /* 忽略 */ }
-            if (overlay) overlay.hidden = true;
-          } else {
-            sync();
-          }
-        });
-      });
-    }
-    if (btnSkip) {
-      btnSkip.addEventListener('click', function () {
-        try { localStorage.setItem('hs-rotate-off', '1'); } catch (e) { /* 忽略 */ }
-        if (overlay) overlay.hidden = true;
-      });
-    }
-
-    sync();
-    window.addEventListener('resize', sync);
-    window.addEventListener('orientationchange', sync);
   }
 
   /* ---------------- 启动 ---------------- */
   function boot() {
     initState();
-    initOrientation();
+    cleanupLegacyLandscape();
 
     var restored = restore();
     buildSlots();
     bind();
 
     if (restored) {
+      /* 刷新回来先落在「有数据的第一个账号」上，别停在一个空白账号里 */
+      if (!state.accounts[state.activeTab] || !state.accounts[state.activeTab].rows.length) {
+        for (var ai = 0; ai < state.accounts.length; ai++) {
+          if (state.accounts[ai].rows.length) { state.activeTab = ai; break; }
+        }
+      }
       var nameInputs = $$('.slot__name', slotsEl);
       nameInputs.forEach(function (input, i) { input.value = state.accounts[i].name; });
       recompute();
-      notice('已恢复上次的数据。可重新上传截图覆盖，或直接修改下面的明细。');
+      notice('已恢复上次的数据（原图也在），可以直接对着改；要换图就重新上传。');
     } else {
       currentAgg = SaleParse.aggregate(state.accounts);
+      renderKpis();
       renderTotalTable(currentAgg);
+      syncUploadMini();
     }
   }
 

@@ -1,0 +1,16 @@
+{
+  "name": "hydrangea-sales",
+  "version": "1.0.0",
+  "private": true,
+  "description": "绣球花材销量总览：销售截图 → 数据总账（纯静态）",
+  "scripts": {
+    "serve": "python -m http.server 8765",
+    "test:parse": "node tests/parse-cases.js",
+    "test:rows": "node tests/delivery-rows.js",
+    "test:declared": "node tests/declared-total.js",
+    "deploy": "node tools/sync-all.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

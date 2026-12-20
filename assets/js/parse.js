@@ -237,6 +237,10 @@
     var keyMap = {};
     var total = 0;
     var activeAccounts = 0;
+    /* 颜色名不在色库里的行（手输错字、新色号、OCR 只认出半截）：
+       它们算进总合计，但落不进四个色系，所以要单独报出来，不能让总览和总账悄悄对不上 */
+    var unclassified = 0;
+    var unclassifiedRows = 0;
 
     accounts.forEach(function (acc) {
       var rows = (acc.rows || []).filter(function (r) {
@@ -251,6 +255,10 @@
         accSum += qty;
         total += qty;
 
+        if (!familyOf(r.color)) {
+          unclassified += qty;
+          unclassifiedRows++;
+        }
         colorMap[r.color] = (colorMap[r.color] || 0) + qty;
         gradeMap[r.grade] = (gradeMap[r.grade] || 0) + qty;
 
@@ -290,6 +298,8 @@
       colors: colors,
       grades: grades,
       families: families,
+      unclassified: unclassified,
+      unclassifiedRows: unclassifiedRows,
       kinds: items.length,
       top: items.length ? items[0] : null
     };

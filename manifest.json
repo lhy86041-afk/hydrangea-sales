@@ -1,0 +1,17 @@
+{
+  "name": "绣球销量总览",
+  "short_name": "绣球销量",
+  "description": "上传各账号的销售统计截图，把散落的花账收成一页。",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f3ef",
+  "theme_color": "#f7f3ef",
+  "icons": [
+    { "src": "assets/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/img/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

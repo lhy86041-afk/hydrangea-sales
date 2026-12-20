@@ -148,7 +148,7 @@ html[data-theme="light"] .bg {
   border: 1px solid var(--line);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   white-space: nowrap;
 }
@@ -177,7 +177,7 @@ html[data-theme="light"] .bg {
 }
 .slot-group__head em {
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   color: var(--ink-ghost);
 }
@@ -249,7 +249,7 @@ html[data-theme="light"] .bg {
   letter-spacing: 0.08em;
 }
 .slot__state {
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
   text-align: center;
@@ -571,7 +571,7 @@ tfoot td {
   margin-right: 5px;
   padding: 1px 5px;
   border-radius: 5px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-align: center;
   vertical-align: 1px;
@@ -585,7 +585,7 @@ tfoot td {
   width: 18px;
   margin-right: 5px;
   color: var(--ink-ghost);
-  font-size: 10.5px;
+  font-size: 11px;
   text-align: center;
 }
 
@@ -621,12 +621,12 @@ tfoot td {
   background: var(--accent-soft);
   color: var(--accent);
 }
-.tab__count { opacity: 0.6; font-size: 10.5px; margin-left: 5px; }
+.tab__count { opacity: 0.6; font-size: 11px; margin-left: 5px; }
 /* 两个平台同名账号，选项卡上补一个小尾标 */
 .tab__pf {
   display: inline-block;
   margin-left: 2px;
-  font-size: 8.5px;
+  font-size: 11px;
   font-style: normal;
   line-height: 1;
   transform: translateY(-3px);
@@ -732,7 +732,7 @@ tfoot td {
 .ref-shot__tip {
   margin: 0;
   padding: 7px 10px 8px;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--ink-faint);
   border-top: 1px solid var(--line);
@@ -790,7 +790,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
 .foot-note {
   margin: 4px 2px 0;
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   color: var(--ink-ghost);
   text-align: center;
@@ -832,7 +832,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* 列多到要横滑时的一句话 */
 .slide-hint {
   margin: 8px 0 0;
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--ink-ghost);
   text-align: center;
@@ -845,7 +845,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* ---------- 总榜 ---------- */
 .total-table th, .total-table td { padding: 9px 4px; font-size: 12.5px; }
 .total-table th:first-child, .total-table td:first-child { padding-left: 6px; }
-.total-table thead th:not(:first-child) { font-size: 10px; font-weight: 400; color: var(--ink-faint); letter-spacing: 0.02em; }
+.total-table thead th:not(:first-child) { font-size: 11px; font-weight: 400; color: var(--ink-faint); letter-spacing: 0.02em; }
 .total-table th:last-child,
 .total-table td:last-child {
   position: sticky;
@@ -871,7 +871,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   display: inline-block;
   width: 11px;
   margin-right: 2px;
-  font-size: 8.5px;
+  font-size: 11px;
   color: var(--ink-faint);
   transition: transform 0.22s var(--ease);
   transform-origin: 40% 50%;
@@ -879,7 +879,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .total-table--acc .rank-row.is-open .caret { transform: rotate(90deg); color: var(--ink); }
 .total-table--acc .dot {
   display: inline-block;
-  width: 7px; height: 7px;
+  width: 8px; height: 8px;
   margin-right: 6px;
   border-radius: 50%;
   vertical-align: 1px;
@@ -900,7 +900,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .total-table--acc .sub-row--grade td.name { padding-left: 22px; }
 .total-table--acc .sub-row--grade td { color: var(--ink-dim); }
 .total-table--acc .sub-row__blank { border-bottom: 0; }
-.total-table--acc .sub-row__grade { font-size: 10.5px; color: var(--ink-faint); }
+.total-table--acc .sub-row__grade { font-size: 11px; color: var(--ink-faint); }
 .total-table--acc .sub-row td.sum { color: var(--ink); font-weight: 500; }
 
 /* 六个账号：颜色列钉在左边、合计列钉在右边，中间的账号列左右滑 */
@@ -988,7 +988,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 }
 .fam-table thead th {
   padding-bottom: 7px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.1em;
   color: var(--ink-faint);
@@ -1004,7 +1004,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 }
 .fam-table tbody th .dot {
   display: inline-block;
-  width: 7px; height: 7px;
+  width: 8px; height: 8px;
   margin-right: 7px;
   border-radius: 50%;
   vertical-align: 1px;
@@ -1016,7 +1016,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .fam-row--white .dot { background: var(--ink-dim); }
 .fam-row__pct {
   margin-left: 7px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 400;
   color: var(--ink-faint);
 }
@@ -1033,7 +1033,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   display: inline-block;
   width: 12px;
   margin-right: 2px;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--ink-faint);
   transition: transform 0.22s var(--ease);
   transform-origin: 40% 50%;
@@ -1069,62 +1069,6 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   color: var(--ink);
 }
 
-/* ---------- 竖屏进来时的横屏询问 ---------- */
-.rotate-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 26px;
-  background: var(--bg-veil);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-.rotate-overlay[hidden] { display: none; }
-.rotate-overlay__card {
-  width: 100%;
-  max-width: 320px;
-  padding: 26px 22px 18px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  text-align: center;
-}
-.rotate-overlay__icon {
-  margin: 0 0 10px;
-  font-size: 26px;
-  line-height: 1;
-  color: var(--accent);
-}
-.rotate-overlay__card h2 {
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--ink);
-}
-.rotate-overlay__text {
-  margin: 0 0 18px;
-  font-size: 12.5px;
-  line-height: 1.7;
-  color: var(--ink-dim);
-}
-.rotate-overlay__card .btn { width: 100%; }
-.rotate-overlay__skip {
-  margin-top: 10px;
-  padding: 6px 4px;
-  border: 0;
-  background: none;
-  color: var(--ink-faint);
-  font: inherit;
-  font-size: 11.5px;
-  cursor: pointer;
-}
-.rotate-overlay__skip:active { color: var(--ink-dim); }
-
 /* ---------- 横屏：把内容横向铺开，原图与明细并排 ---------- */
 @media (orientation: landscape) and (max-height: 620px) {
   .wrap {
@@ -1132,7 +1076,6 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
     padding: 12px 22px 0;
     gap: 12px;
   }
-  .rotate-overlay { display: none !important; }
   .ref-compare {
     display: grid;
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
@@ -1170,7 +1113,6 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 }
 
 @media (orientation: landscape) and (min-height: 621px) {
-  .rotate-overlay { display: none !important; }
 }
 
 /* ---------- 竖屏：表格压紧，四列（颜色 + 两平台 + 合计）一屏看完 ---------- */
@@ -1190,19 +1132,19 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
   .fam-table th, .fam-table td { padding: 9px 5px; font-size: 13px; }
   .fam-table th:first-child, .fam-table td:first-child { padding-left: 4px; }
-  .fam-row__pct { font-size: 10px; }
+  .fam-row__pct { font-size: 11px; }
 
   .card__hint { font-size: 11px; line-height: 1.75; }
 
   /* 原图和明细在竖屏挤在一屏里：图矮一点、表高一点，两边都能看到 */
   .ref-shot__view { height: min(22svh, 200px); }
   .detail-scroll { max-height: min(46svh, 420px); }
-  .ref-shot__tip { font-size: 10px; }
+  .ref-shot__tip { font-size: 11px; }
 }
 /* 总览表：主要花材子行（「含2色」标记 + 底部一句说明） */
 .fam-sub__of {
   margin-left: 6px;
-  font-size: 9.5px;
+  font-size: 11px;
   letter-spacing: 0.06em;
   color: var(--ink-ghost);
   vertical-align: 1px;
@@ -1210,7 +1152,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .fam-sub--group th { color: var(--ink); }
 .fam-note {
   margin: 10px 2px 0;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.7;
   letter-spacing: 0.04em;
   color: var(--ink-ghost);
@@ -1219,9 +1161,45 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .total-table .col-acc__pf {
   display: block;
   margin-top: 1px;
-  font-size: 7.5px;
+  font-size: 11px;
   font-style: normal;
-  line-height: 1;
+  line-height: 1.15;
   letter-spacing: 0.12em;
   color: var(--ink-ghost);
 }
+/* ---------- 清空后的撤销条 ---------- */
+.notice--undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.notice--undo[hidden] { display: none; }
+.notice--undo .mini-btn { flex: 0 0 auto; }
+
+/* 清空按钮上膛状态 */
+.btn.is-danger {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ---------- 总览底部自检 ---------- */
+.fam-check {
+  margin: 12px 2px 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  font-size: 11px;
+  line-height: 1.7;
+  letter-spacing: 0.03em;
+  color: var(--ink-faint);
+}
+.fam-check.is-warn {
+  color: var(--ink-dim);
+  border-top-color: var(--line-2);
+}
+.fam-check.is-warn b { color: var(--accent); font-weight: 600; }
+.fam-check .mini-btn { margin-left: 8px; }
+
+/* 颜色名不在色库里的行：总榜里给一个灰点，别留空 */
+.dot--none { background: var(--ink-ghost); }

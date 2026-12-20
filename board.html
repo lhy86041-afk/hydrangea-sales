@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#f7f3ef" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>销售总览 · 绣球销量</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0b16'/%3E%3Ccircle cx='32' cy='21' r='9' fill='%238b7bff'/%3E%3Ccircle cx='21' cy='39' r='9' fill='%234ad6ff'/%3E%3Ccircle cx='43' cy='39' r='9' fill='%23b18cff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23ffffff' opacity='.9'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f7f3ef'/%3E%3Cg fill='%23e8a7c4'%3E%3Ccircle cx='32' cy='20' r='8'/%3E%3Ccircle cx='20' cy='31' r='8'/%3E%3Ccircle cx='44' cy='31' r='8'/%3E%3Ccircle cx='26' cy='44' r='8'/%3E%3Ccircle cx='38' cy='44' r='8'/%3E%3C/g%3E%3Ccircle cx='32' cy='33' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="assets/css/base.css">
 <link rel="stylesheet" href="assets/css/board.css">
 <script>
@@ -54,17 +56,6 @@
 
   <main class="wrap">
 
-    <!-- 竖屏进来先问一句：横屏看总榜才方便（点一下就全屏 + 锁横屏） -->
-    <div class="rotate-overlay" id="rotateOverlay" hidden>
-      <div class="rotate-overlay__card">
-        <p class="rotate-overlay__icon" aria-hidden="true">⟲</p>
-        <h2>横屏查看更清楚</h2>
-        <p class="rotate-overlay__text" id="rotateText">总榜是横向排的，横过来一眼能看完；点下面的按钮会全屏并锁成横屏。</p>
-        <button class="btn btn--primary" id="btnLandscape" type="button">进入横屏</button>
-        <button class="rotate-overlay__skip" id="btnStayPortrait" type="button">先在竖屏看</button>
-      </div>
-    </div>
-
     <!-- ============ 上传区 ============ -->
     <section class="card" id="uploadCard">
       <div class="card__head">
@@ -90,10 +81,19 @@
       </div>
 
       <p class="notice" id="notice" hidden></p>
+
+      <!-- 清空后的撤销条：误点也救得回来 -->
+      <p class="notice notice--undo" id="undoBar" hidden>
+        <span id="undoText">已清空今天的明细。</span>
+        <button class="mini-btn" id="btnUndo" type="button">撤销</button>
+      </p>
     </section>
 
     <!-- ============ 结果区 ============ -->
     <section id="report" hidden>
+
+      <!-- 每天打开先看这一块：色系总览放最上面 -->
+      <div class="card fam-card" id="kpis"></div>
 
       <div class="card" id="detailCard">
         <div class="card__head">
@@ -131,8 +131,6 @@
         </div>
       </div>
 
-      <div class="card fam-card" id="kpis"></div>
-
       <div class="card" id="rankCard">
         <div class="card__head">
           <h2>总榜 · 按颜色</h2>
@@ -168,7 +166,9 @@
   <script src="assets/js/theme.js" defer></script>
   <script src="assets/js/parse.js"></script>
   <script src="assets/js/demo-data.js"></script>
+  <script src="assets/js/store.js"></script>
   <script src="assets/js/ocr.js"></script>
   <script src="assets/js/board.js"></script>
+  <script src="assets/js/pwa.js" defer></script>
 </body>
 </html>

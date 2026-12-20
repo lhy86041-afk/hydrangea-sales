@@ -89,10 +89,26 @@
     return openCache().then(function (cache) {
       if (!cache) return fromMirror(0);
       return cache.match(cacheKey).then(function (hit) {
-        if (hit) return hit.blob().then(function (b) { if (onBytes) onBytes(b.size); return b; });
+        if (!hit) return null;
+        return hit.blob().then(function (b) {
+          /* 缓存里可能躺着上次下到一半的文件：字节数对不上就当没有，删掉重下，
+             否则这份坏缓存会一直用下去，只能靠改 CACHE_NAME 才能救 */
+          if (asset.size && b.size !== asset.size) {
+            try { cache.delete(cacheKey); } catch (e) { /* 忽略 */ }
+            return null;
+          }
+          if (onBytes) onBytes(b.size);
+          return b;
+        });
+      }).then(function (cached) {
+        if (cached) return cached;
         return fromMirror(0).then(function (blob) {
-          try { cache.put(cacheKey, new Response(blob)); } catch (e) { /* 配额满了就算了 */ }
-          return blob;
+          if (asset.size && blob.size !== asset.size) {
+            throw new Error('「' + asset.name + '」没下完整（' + mb(blob.size) + ' / ' + mb(asset.size) + 'MB），请再试一次');
+          }
+          return cache.put(cacheKey, new Response(blob)).catch(function () {
+            /* 配额满了就算了，这次先用内存里的 */
+          }).then(function () { return blob; });
         });
       });
     });
