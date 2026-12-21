@@ -444,7 +444,7 @@
       var canToggle = mains.length > 0;
 
       html += '<tr class="fam-row fam-row--' + row.key + (canToggle ? ' is-toggle' : '') + (open ? ' is-open' : '') +
-          '" data-fam="' + row.key + '">' +
+          '" data-fam="' + row.key + '" style="--pct:' + pct + '%">' +
         '<th scope="row">' +
           (canToggle ? '<span class="caret">▸</span>' : '<span class="caret caret--none"></span>') +
           '<i class="dot dot--' + row.key + '"></i>' + row.name +
@@ -628,12 +628,17 @@
       cols.map(colHead).join('') +
       '<th>合计</th></tr></thead><tbody>';
 
+    /* 每行颜色名下方一条底纹，长度=它占榜首的比例，扫一眼就知道轻重 */
+    var topTotal = map[colors[0]] ? map[colors[0]].total : 0;
+
     colors.forEach(function (color, idx) {
       var row = map[color];
       var open = state.expanded[color];
       var famKey = SaleParse.familyOf ? SaleParse.familyOf(color) : '';
+      var bar = topTotal ? Math.round(row.total / topTotal * 100) : 0;
 
-      html += '<tr class="rank-row' + (open ? ' is-open' : '') + '" data-color="' + esc(color) + '">' +
+      html += '<tr class="rank-row' + (open ? ' is-open' : '') + '" data-color="' + esc(color) +
+        '" style="--bar:' + bar + '%">' +
         '<td class="name"><span class="caret">▸</span>' +
           '<span class="dot dot--' + (famKey || 'none') + '"></span>' +
           '<span class="rank">' + (idx + 1) + '</span>' + esc(color) +

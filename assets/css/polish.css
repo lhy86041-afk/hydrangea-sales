@@ -1,0 +1,405 @@
+/* ============================================================
+   polish.css — 视觉打磨层（只改观感，不动交互与数据）
+   - 底色：页面顶部一层很淡的花色天光
+   - 卡片：22px 圆角 + 顶部一线高光，留白统一；表格不再套一层带边框的框
+   - 标题：宋体、宽字距，前面一段渐隐竖条（书签感）取代原来的圆点
+   - 色系总览：每行左侧一道色系色条，展开只留主要花材；合计用粉紫渐变
+   - 总榜：名次做成小徽章、前三名带色，颜色名下一条「排行底纹」（长度 = 占榜首比例）
+   - 明细：输入格只留一层淡底，聚焦时一圈柔光；小计是一条干净的浅色带
+   ============================================================ */
+
+/* ---------- 全局底色 ---------- */
+html[data-theme="dark"] body.board {
+  background:
+    radial-gradient(96% 40% at 50% -16%, rgba(133, 66, 97, 0.40), rgba(8, 6, 12, 0) 68%),
+    radial-gradient(64% 30% at 104% -6%, rgba(84, 64, 130, 0.30), rgba(8, 6, 12, 0) 64%),
+    #08060c;
+}
+html[data-theme="light"] body.board {
+  background:
+    radial-gradient(96% 38% at 50% -14%, rgba(226, 178, 200, 0.40), rgba(247, 243, 239, 0) 66%),
+    radial-gradient(60% 28% at 104% -4%, rgba(198, 186, 226, 0.26), rgba(247, 243, 239, 0) 62%),
+    #f7f3ef;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  border-bottom: 0;
+  box-shadow: 0 14px 26px -26px rgba(0, 0, 0, 0.85);
+}
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 14px; right: 14px; bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-2) 22%, var(--line-2) 78%, transparent);
+}
+.topbar__title {
+  font-size: 18px;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+}
+.topbar__back { border-radius: 50%; }
+.topbar__action {
+  height: 30px;
+  padding: 0 13px;
+  letter-spacing: 0.1em;
+  background: transparent;
+}
+.topbar__action:active { color: var(--accent); border-color: var(--accent); }
+
+/* ---------- 卡片 ---------- */
+.wrap { gap: 22px; padding-top: 18px; }
+.wrap > .card {
+  border-radius: 22px;
+  padding: 22px 20px;
+  border-color: var(--line);
+  background:
+    linear-gradient(180deg, var(--card-sheen, rgba(255, 255, 255, 0.04)), transparent 120px),
+    var(--panel);
+  box-shadow: var(--shadow);
+}
+html[data-theme="light"] .wrap > .card { --card-sheen: rgba(255, 255, 255, 0.9); }
+.wrap > .card::before {
+  content: "";
+  position: absolute;
+  left: 22px; right: 22px; top: 0;
+  height: 1px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--hair, rgba(255, 255, 255, 0.14)), transparent);
+  pointer-events: none;
+}
+html[data-theme="light"] .wrap > .card::before { --hair: rgba(255, 255, 255, 0.95); }
+/* 表格直接坐在卡片上，少一层「框中框」 */
+.table-scroll { border-color: transparent; background: transparent; }
+
+/* ---------- 卡片标题 ---------- */
+.card__head { margin-bottom: 10px; align-items: flex-end; }
+.card__head h2,
+.fam-card__head h2 {
+  font-family: var(--font-serif);
+  font-size: 17.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  gap: 10px;
+}
+/* 原来的圆点换成一段上浓下淡的竖条 */
+.card__head h2::before,
+.fam-card__head h2::before {
+  width: 3px;
+  height: 17px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--accent), transparent);
+  opacity: 0.95;
+}
+.badge {
+  padding: 2px 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  background: transparent;
+  border-color: var(--line-2);
+  color: var(--ink-faint);
+}
+.badge:not(.badge--muted) {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+.card__hint, .card p.muted, .muted {
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--ink-faint);
+}
+
+/* ---------- 数字统一：等宽、对齐 ---------- */
+.fam-table td, .total-table td, .account-table td, .fam-table tfoot td {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- 色系总览 ---------- */
+.fam-card {
+  padding: 20px 18px 14px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, var(--fam-card-wash, transparent), transparent 62%),
+    var(--panel);
+}
+html[data-theme="dark"] .fam-card { --fam-card-wash: rgba(183, 166, 255, 0.055); }
+html[data-theme="light"] .fam-card { --fam-card-wash: rgba(198, 186, 226, 0.16); }
+.fam-card__head { margin-bottom: 12px; }
+.fam-table thead th {
+  padding-bottom: 9px;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  color: var(--ink-faint);
+}
+.fam-table thead th + th,
+.fam-table thead th:last-child { text-align: right; }
+.fam-table tbody tr + tr th,
+.fam-table tbody tr + tr td { border-top: 1px solid var(--line); }
+.fam-table tbody th {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.fam-table tbody td { font-size: 14px; }
+
+/* 折叠态也留一道色系色条，四个色系一眼分得开 */
+.fam-row:not(.is-open) > th {
+  box-shadow: inset 2.5px 0 0 var(--line-2);
+  box-shadow: inset 2.5px 0 0 color-mix(in srgb, var(--fam-color, var(--line-2)) 72%, transparent);
+}
+.fam-row__pct {
+  margin-left: 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-ghost);
+  color: color-mix(in srgb, var(--fam-color, currentColor) 62%, var(--ink-ghost));
+}
+.fam-row.is-open > th { font-size: 16px; }
+.fam-row.is-open > th .fam-row__pct { color: var(--ink-dim); }
+.fam-row.is-open > td { font-size: 16px; }
+
+/* 展开出来的颜色：浅面板 + 左侧连接线 */
+.fam-sub > th { padding-left: 34px !important; }
+.fam-sub > th::before {
+  left: 15px;
+  width: 1.5px;
+  height: 60%;
+  margin-top: 0;
+  top: 20%;
+  background: var(--fam-color, var(--line-2));
+  opacity: 0.5;
+}
+.fam-sub--last > th, .fam-sub--last > td { border-bottom: 1px solid var(--line-2) !important; }
+
+/* 合计行：数字放大一号，收口 */
+.fam-table tfoot th {
+  padding-top: 14px;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  letter-spacing: 0.14em;
+}
+.fam-table tfoot td {
+  padding-top: 13px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.fam-table tfoot td:last-child {
+  font-size: 21px;
+  letter-spacing: 0.01em;
+  padding-right: 6px;
+  background-image: linear-gradient(100deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.fam-check, .fam-note { font-size: 11px; line-height: 1.7; }
+.fam-note { color: var(--ink-ghost); }
+
+/* ---------- 总榜 ---------- */
+.total-table thead th {
+  height: 40px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.total-table tbody td { font-size: 13.5px; padding-top: 11px; padding-bottom: 11px; }
+.total-table tbody td.sum { font-weight: 600; letter-spacing: 0.02em; }
+.total-table tbody tr.is-open > td { background: var(--fam-hl, var(--fill)); }
+.total-table .sub-row td { font-size: 12px; }
+.total-table .sub-row td.name { padding-left: 30px; color: var(--ink-dim); }
+
+/* 颜色那一格：箭头 / 名次 / 色点 / 颜色名，名次排在最前当徽章 */
+.total-table .rank-row > td.name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+  /* 底纹：长度 = 这个颜色占榜首的比例，扫一眼就知道轻重 */
+  background-image: linear-gradient(90deg,
+    color-mix(in srgb, var(--fam-color-row, var(--accent)) 62%, transparent),
+    transparent);
+  background-size: max(2.5%, var(--bar, 0%)) 2px;
+  background-position: 0 calc(100% - 7px);
+  background-repeat: no-repeat;
+}
+.total-table .caret { order: -3; opacity: 0.4; }
+.total-table .rank { order: -2; }
+.total-table .dot { order: -1; margin-right: 1px; }
+.total-table .rank {
+  display: inline-grid;
+  place-items: center;
+  width: 18px; height: 18px;
+  margin-right: 2px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--fill);
+  color: var(--ink-faint);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+.total-table tbody tr:nth-child(-n+3) .rank {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.total-table tbody tr:nth-child(1) .rank { box-shadow: 0 0 0 2px var(--accent-soft); }
+.total-table .rank-row:has(.dot--pink) > td.name { --fam-color-row: var(--rose); }
+.total-table .rank-row:has(.dot--blue) > td.name { --fam-color-row: var(--blue); }
+.total-table .rank-row:has(.dot--mixed) > td.name { --fam-color-row: var(--violet); }
+.total-table .rank-row:has(.dot--white) > td.name { --fam-color-row: var(--ink-dim); }
+
+/* 总榜最后一列是粘性列，保留底色，只把合计加重 */
+.total-table tfoot td { font-size: 14px; }
+.total-table tfoot td:last-child { font-size: 16px; color: var(--accent); padding-right: 10px; }
+
+/* ---------- 分账号明细 ---------- */
+.tabs { gap: 8px; }
+/* 输入格已有底色分隔，行本身不再铺斑马纹，避免一片灰块 */
+.account-table tbody tr:nth-child(even) { background: transparent; }
+.account-table thead th {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line-2);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+/* 删行按钮：退成一个小 ×，不要抢视线 */
+.account-table .row-del {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-ghost);
+  font-size: 15px;
+}
+.account-table .row-del:active { background: var(--fill); color: var(--rose); }
+.account-table tbody td { padding-top: 7px; padding-bottom: 7px; }
+.account-table input,
+.account-table select {
+  height: 38px;
+  border-radius: 11px;
+  border-color: transparent;
+  background: var(--cell-fill, var(--fill));
+  font-size: 13.5px;
+  transition: box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+html[data-theme="dark"] .account-table { --cell-fill: color-mix(in srgb, var(--accent) 7%, transparent); }
+html[data-theme="light"] .account-table { --cell-fill: color-mix(in srgb, var(--accent) 6%, transparent); }
+.account-table input:focus,
+.account-table select:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--panel);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.account-table td.qty input { font-weight: 600; }
+/* 小计：一条干净的浅色带（底色要不透明，否则会透出下面滚动的行） */
+.account-table tfoot td {
+  background: var(--tfoot);
+  border-top: 1px solid var(--line-2);
+  font-family: var(--font-serif);
+  letter-spacing: 0.08em;
+}
+.account-table tfoot td:last-child {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--accent);
+}
+
+/* ---------- 上传区 ---------- */
+.slots { gap: 10px; }
+.slot {
+  border-radius: 15px;
+  border-color: var(--line-2);
+  background: transparent;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.18s var(--ease);
+}
+.slot:active { transform: scale(0.995); }
+/* 空槽：一块干净的虚线区，里面不再套一个灰块 */
+.slot:not(.is-filled):not(.is-ocr) .slot__thumb { background: transparent; }
+.slot__name { background: var(--fill); border-radius: 9px; }
+.slot.is-filled { background: var(--accent-soft); border-color: var(--accent); }
+.slot.is-ocr { background: var(--fill); }
+
+.upload-mini {
+  border-radius: 14px;
+  background: var(--fill);
+}
+.upload-mini__text { font-size: 12.5px; letter-spacing: 0.02em; }
+.mini-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+.btn { min-height: 48px; letter-spacing: 0.06em; }
+.btn--primary {
+  min-height: 52px;
+  font-size: 15.5px;
+  letter-spacing: 0.12em;
+  box-shadow: 0 18px 36px -22px var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* ---------- 分段控件 ---------- */
+.seg {
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--fill);
+  border-color: transparent;
+}
+.seg__btn { border-radius: 10px; font-size: 12px; letter-spacing: 0.06em; }
+.seg__btn[aria-selected="true"], .seg__btn.is-active {
+  background: var(--panel);
+  box-shadow: 0 6px 16px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- 进度弹窗 ---------- */
+.modal__card {
+  border-radius: 20px;
+  border-color: var(--line-2);
+  background: var(--panel);
+  box-shadow: 0 30px 70px -40px rgba(0, 0, 0, 0.8);
+}
+.modal__eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: var(--accent);
+}
+.modal__bar { height: 3px; border-radius: 3px; overflow: hidden; }
+.modal__bar i {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 12px var(--glow);
+}
+.modal__pct { font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
+
+/* ---------- 页脚 ---------- */
+.foot-note {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-ghost);
+}
+
+/* ---------- 封面页：只补一点呼吸感，不动文案 ---------- */
+body.landing .hero__note::before { opacity: 0.28; width: 32px; }
+body.landing .cta { letter-spacing: 0.14em; }
+
+/* ---------- 标题不折行；横屏卡片变窄时字号跟着收 ---------- */
+.card__head h2, .fam-card__head h2 { white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 620px) {
+  .card__head h2, .fam-card__head h2 { font-size: 15px; letter-spacing: 0.07em; }
+  .badge { font-size: 10px; padding: 2px 7px; }
+  .fam-card { padding: 16px 14px 10px; }
+  .fam-table tbody th, .fam-table tbody td { font-size: 12.5px; }
+  .fam-table thead th { font-size: 10px; letter-spacing: 0.1em; }
+  .fam-table tfoot td { font-size: 15px; }
+  .fam-table tfoot td:last-child { font-size: 18px; }
+  .fam-row.is-open > th, .fam-row.is-open > td { font-size: 14px; }
+}
+

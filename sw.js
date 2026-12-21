@@ -5,7 +5,7 @@
    - 静态资源：先用缓存同时悄悄更新（stale-while-revalidate）
    - 识别引擎（assets/vendor/）不拦，OCR 自己用 Cache Storage 管
    ============================================================ */
-var VERSION = 'hs-shell-v4';
+var VERSION = 'hs-shell-v5';
 
 var PRECACHE = [
   './',
@@ -15,6 +15,7 @@ var PRECACHE = [
   './assets/css/base.css',
   './assets/css/landing.css',
   './assets/css/board.css',
+  './assets/css/polish.css',
   './assets/js/theme.js',
   './assets/js/cosmos.js',
   './assets/js/parse.js',
