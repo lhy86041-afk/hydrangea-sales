@@ -1047,20 +1047,24 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* 展开了哪一行要一眼看得出来：整行压一层极浅的底，左侧打一条色条 */
 .fam-row.is-open th,
 .fam-row.is-open td { background: var(--fam-hl); }
+.fam-row.is-open th { font-size: 15px; }
+.fam-row.is-open td { font-size: 15px; font-weight: 700; }
 .fam-row.is-open th {
   box-shadow: inset 3px 0 0 var(--fam-color, var(--accent));
   font-weight: 700;
 }
+/* 打开了某一组，其它色系整体退后一档，视线自然落在打开的那一组上 */
+.fam-table tbody:has(.fam-row.is-open) .fam-row:not(.is-open) { opacity: 0.5; }
 .fam-row--blue { --fam-color: var(--blue); }
 .fam-row--pink { --fam-color: var(--rose); }
 .fam-row--mixed { --fam-color: var(--violet); }
 .fam-row--white { --fam-color: var(--ink-dim); }
-html[data-theme="dark"] .fam-card { --fam-hl: rgba(255, 255, 255, 0.055); }
-html[data-theme="light"] .fam-card { --fam-hl: rgba(0, 0, 0, 0.028); }
+html[data-theme="dark"] .fam-card { --fam-hl: rgba(255, 255, 255, 0.055); --fam-panel: rgba(255, 255, 255, 0.032); }
+html[data-theme="light"] .fam-card { --fam-hl: rgba(0, 0, 0, 0.028); --fam-panel: rgba(0, 0, 0, 0.022); }
 
 /* 展开后的具体颜色：不再整行铺底色，靠缩进 + 一条竖线挂在父行下面 */
 .fam-sub[hidden] { display: none; }
-.fam-sub th, .fam-sub td { border-top: 0 !important; }
+.fam-sub th, .fam-sub td { border-top: 0 !important; background: var(--fam-panel); }
 .fam-sub th {
   padding-left: 30px !important;
   font-weight: 400 !important;
@@ -1081,7 +1085,7 @@ html[data-theme="light"] .fam-card { --fam-hl: rgba(0, 0, 0, 0.028); }
 }
 .fam-sub th { position: relative; }
 .fam-sub td { font-size: 12.5px; color: var(--ink-faint); }
-.fam-sub .fam-table__sum { color: var(--ink-dim); font-weight: 600; }
+.fam-sub .fam-table__sum { color: var(--ink-dim); font-weight: 500; }
 /* 一组颜色看完，往下一个色系之间留一道线，不让四组糊成一片 */
 .fam-sub--last th, .fam-sub--last td {
   border-bottom: 1px solid var(--line) !important;

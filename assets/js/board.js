@@ -509,10 +509,23 @@
       var tr = e.target.closest ? e.target.closest('.fam-row[data-fam]') : null;
       if (!tr || !tr.classList.contains('is-toggle')) return;
       var key = tr.getAttribute('data-fam');
-      famOpen[key] = !famOpen[key];
-      var open = famOpen[key];
-      tr.classList.toggle('is-open', open);
-      $$('.fam-sub[data-fam="' + key + '"]', card).forEach(function (sub) { sub.hidden = !open; });
+      var willOpen = !famOpen[key];
+
+      /* 一次只展开一个色系：点开新的就把上一组收起来，
+         屏幕上永远只有一组明细，眼睛有落点 */
+      if (willOpen) {
+        Object.keys(famOpen).forEach(function (other) {
+          if (other === key) return;
+          famOpen[other] = false;
+          var otr = $('.fam-row[data-fam="' + other + '"]', card);
+          if (otr) otr.classList.remove('is-open');
+          $$('.fam-sub[data-fam="' + other + '"]', card).forEach(function (sub) { sub.hidden = true; });
+        });
+      }
+
+      famOpen[key] = willOpen;
+      tr.classList.toggle('is-open', willOpen);
+      $$('.fam-sub[data-fam="' + key + '"]', card).forEach(function (sub) { sub.hidden = !willOpen; });
     });
   }
 
@@ -1259,12 +1272,17 @@
             });
             var todo = res.rows.filter(function (r) { return r.unresolved; }).length;
             if (todo) pending.push(name + ' ' + todo + ' 行');
-            /* 送货单底部自带合计：识别总和跟它对不上就提醒（多半是漏行或数量读错） */
+            /* 送货单底部自带合计：读出来的总和跟它对不上时，差额已经补到最可疑的一行，
+               这里说清楚补到哪一行，人去核那一行就行 */
             if (res.declared) {
-              var got = sumOf(state.accounts[idx].rows);
-              if (got !== res.declared) {
-                checks.push(name + '：识别 ' + got + ' 扎，送货单写 ' + res.declared + ' 扎，差 ' +
-                  Math.abs(got - res.declared) + ' 扎');
+              var got2 = sumOf(state.accounts[idx].rows);
+              if (res.reconciled) {
+                checks.push(name + '：逐行读出来 ' + res.reconciled.before + ' 扎，送货单写 ' +
+                  res.declared + ' 扎，差 ' + Math.abs(res.reconciled.delta) + ' 扎，已补到第 ' +
+                  res.reconciled.row + ' 行（标黄，核一下那行）');
+              } else if (got2 !== res.declared) {
+                checks.push(name + '：识别 ' + got2 + ' 扎，送货单写 ' + res.declared + ' 扎，差 ' +
+                  Math.abs(got2 - res.declared) + ' 扎，可能漏行或数量读错');
               }
             }
           } else {
@@ -1316,10 +1334,10 @@
         msgs.push('没能识别出数据：' + failed.join('、') + '。可以换一张更清晰、只保留列表区域的截图再试。');
       }
       if (pending.length) {
-        msgs.push(pending.join('、') + ' 有格子标成了黄色：那是机器没把握的数字（可能填了估值），点进去核对一下就能定稿。');
+        msgs.push(pending.join('、') + ' 有格子标成了黄色：这几格的字形机器没完全看清，数字可能不准，点进去核一下就能定稿。');
       }
       if (checks.length) {
-        msgs.push(checks.join('；') + '。数量可能读错或漏了一行，对照原图核一下。');
+        msgs.push(checks.join('；') + '。');
       }
       notice(msgs.join(' '));
     });

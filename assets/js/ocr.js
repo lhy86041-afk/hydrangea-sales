@@ -659,8 +659,87 @@
           if (!edge && cnt > 8) holes++;
         }
       }
-      return { x: x1, w: bw, h: bh, holes: holes };
+      return { x: x1, y: y1, w: bw, h: bh, holes: holes, mask: mask };
     }).sort(function (a, b) { return a.x - b.x; });
+  }
+
+  /* ---------- 按字形直接认数字 ----------
+     det 对这种又小又淡的数字很不稳（有的格子怎么放大都返回空），
+     但数字的笔画形状是固定的：把每个连通块归一化后跟 0-9 的字形模板比，
+     多种字体各渲一套，取最像的那个。比「猜」靠谱得多 */
+  var TPL_RICH = null;
+
+  function templatesRich() {
+    if (TPL_RICH) return TPL_RICH;
+    var fonts = [
+      'bold 40px Arial, Helvetica, sans-serif',
+      '40px Arial, Helvetica, sans-serif',
+      'bold 40px "SimSun", "Songti SC", serif',
+      '40px "SimSun", "Songti SC", serif',
+      'bold 40px "Microsoft YaHei", sans-serif',
+      'bold 40px "Times New Roman", serif'
+    ];
+    var cv = document.createElement('canvas');
+    cv.width = GW; cv.height = GH;
+    var c = cv.getContext('2d', { willReadFrequently: true });
+    TPL_RICH = [];
+    fonts.forEach(function (font) {
+      for (var d = 0; d <= 9; d++) {
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, GW, GH);
+        c.fillStyle = '#000000';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = font;
+        c.fillText(String(d), GW / 2, GH / 2 + 1);
+        var im = c.getImageData(0, 0, GW, GH).data;
+        var mask = maskFrom(im, GW, GH, 128);
+        var bb = bboxOf(mask, GW, GH);
+        if (!bb) continue;
+        TPL_RICH.push({ digit: d, mask: dilate(normalizeMask(mask, GW, GH, bb)) });
+      }
+    });
+    return TPL_RICH;
+  }
+
+  /* 一个连通块 → 一个数字；说不准就返回 null */
+  function glyphDigit(g) {
+    if (!g.mask || !g.w || !g.h) return null;
+    var bb = { x0: 0, y0: 0, x1: g.w - 1, y1: g.h - 1, w: g.w, h: g.h };
+    var base = normalizeMask(g.mask, g.w, g.h, bb);
+    /* 截图小的时候字形只有七八个像素高，归一化后笔画比模板细一大截，
+       所以把探针加粗一到两圈，哪个粗细更像就用哪个 */
+    var p1 = dilate(base);
+    var p2 = dilate(p1);
+    var tpls = templatesRich();
+    var best = -1, bestDigit = -1, second = -1;
+    for (var i = 0; i < tpls.length; i++) {
+      var s1 = similarity(p1, tpls[i].mask);
+      var s2 = similarity(p2, tpls[i].mask);
+      var s = s1 > s2 ? s1 : s2;
+      if (s > best) { second = best; best = s; bestDigit = tpls[i].digit; }
+      else if (s > second) { second = s; }
+    }
+    /* 与第二名的分差太小说明两种数字长得像（比如 3/8、5/6），不敢定 */
+    var floor = g.h <= 13 ? 0.44 : 0.52;
+    var gap = g.h <= 13 ? 0.04 : 0.05;
+    if (best < floor || best - second < gap) return null;
+    return { digit: bestDigit, score: best, second: second };
+  }
+
+  /* 一整格里的多个数字连通块 → 数量（按从左到右拼），顺带回一个最不放心的那位分数 */
+  function readDigits(glyphs) {
+    if (!glyphs.length || glyphs.length > 3) return null;
+    var s = '', worst = 1;
+    for (var i = 0; i < glyphs.length; i++) {
+      var r = glyphDigit(glyphs[i]);
+      if (!r) return null;
+      s += r.digit;
+      if (r.score < worst) worst = r.score;
+    }
+    var n = parseInt(s, 10);
+    if (!(n >= 0 && n < 10000)) return null;
+    return { value: n, score: worst };
   }
 
   /* 把「识别到的数字串」按字形校正成真正的数量 */
@@ -674,14 +753,18 @@
 
     if (glyphs.length === 1) {
       var g = glyphs[0];
-      /* 只有一位：细长的一根就是 1；两个洞的是 8；其余按洞数挑识别结果里对得上的数字 */
-      if (g.w <= 11 * scale) return 1;
+      var skinny = g.w <= Math.max(6, g.h * 0.40);
+      /* 两个洞的一定位是 8；识别结果只给了一位就先看它跟字形冲不冲突 */
       if (g.holes >= 2) return 8;
-      var pool = g.holes >= 1 ? '0469' : '2357';
-      for (var i = 0; i < digits.length; i++) {
-        if (pool.indexOf(digits.charAt(i)) >= 0) return parseInt(digits.charAt(i), 10);
+      if (digits.length === 1) {
+        var d1 = digits.charAt(0);
+        if (d1 === '1') return 1;                   /* 细长的一根基本就是 1 */
+        if (d1 === '0' || d1 === '6' || d1 === '9') return g.holes >= 1 ? parseInt(d1, 10) : 6;
+        return parseInt(d1, 10);
       }
-      return digits.length === 1 ? parseInt(digits, 10) : null;
+      /* 没认出来：只有细长的一根敢断言是 1，别的一律留给人工 */
+      if (skinny) return 1;
+      return null;
     }
 
     /* 多位：识别出的位数比字形多，说明多读了，按字形位数截断 */
@@ -704,20 +787,48 @@
     var rowH = gaps.length ? gaps[Math.floor(gaps.length / 2)] : H / Math.max(1, rows.length);
     rowH = Math.max(26, Math.min(rowH, (H / Math.max(1, rows.length)) * 1.6));
 
-    var SCALE = 6;
     var seq = Promise.resolve();
     rows.forEach(function (r) {
       seq = seq.then(function () {
         var cy = r.pos * H;
-        var half = rowH * 0.45;
-        var y0 = cy - half;
 
-        /* 整格按原尺寸看一遍字形，拿到每个数字的位置 */
-        var raw = cropBox(canvas, band.x0, y0, band.x1, cy + half, 1);
-        var glyphs = glyphStats(raw);
+        /* 行中心可能有一点漂移，所以先把窗口开大一圈，再按墨迹自己挑出属于这一行的数字 */
+        var win = rowH * 0.62;
+        var wideY0 = Math.max(0, cy - win);
+        var wideY1 = Math.min(H, cy + win);
+        var wide = cropBox(canvas, band.x0, wideY0, band.x1, wideY1, 1);
+        var found = glyphStats(wide);
 
-        /* 贴着墨迹裁一小块（左右各留一点白边）再放大，det 才认得出这种淡灰小字 */
-        var x0 = band.x0, x1 = band.x1, ty0 = y0, ty1 = cy + half;
+        /* 换成整张图的绝对坐标，后面裁图才对得上 */
+        found.forEach(function (g) { g.x += band.x0; g.y += wideY0; });
+
+        var maxH = found.reduce(function (m, g) { return Math.max(m, g.h); }, 0);
+        var glyphs = [], anchor = cy;
+        if (maxH >= 6) {
+          /* 高度太小的是表格线或噪点；高度接近「最高那一块」的才是数字 */
+          var tall = found.filter(function (g) { return g.h >= maxH * 0.7; });
+          tall.sort(function (a, b) {
+            return Math.abs(a.y + a.h / 2 - cy) - Math.abs(b.y + b.h / 2 - cy);
+          });
+          if (tall.length) {
+            anchor = tall[0].y + tall[0].h / 2;
+            glyphs = tall.filter(function (g) {
+              return Math.abs(g.y + g.h / 2 - anchor) < maxH * 0.9;
+            }).sort(function (a, b) { return a.x - b.x; });
+          }
+        }
+
+        /* 字号是跟着截图大小变的：手机上导出来的图更小，数字可能只有十来个像素，
+           所以放大倍数按「把数字放大到 110px 高」来算，不够再往上涨一档重试 */
+        var inkH = glyphs.length ? Math.max.apply(null, glyphs.map(function (g) { return g.h; })) : 0;
+        var guess = inkH > 4 ? 110 / inkH : 110 / Math.max(8, rowH * 0.22);
+        var scale = Math.max(4, Math.min(12, Math.round(guess)));
+
+        /* det 用的小窗口：上下夹住数字本身，左右贴着墨迹留一点白边 */
+        var padY = Math.max(maxH * 1.1, rowH * 0.3);
+        var y0 = Math.max(0, anchor - padY);
+        var y1 = Math.min(H, anchor + padY);
+        var x0 = band.x0, x1 = band.x1;
         if (glyphs.length) {
           var gx0 = 1e9, gx1 = -1;
           for (var k = 0; k < glyphs.length; k++) {
@@ -725,20 +836,51 @@
             if (g.x < gx0) gx0 = g.x;
             if (g.x + g.w > gx1) gx1 = g.x + g.w;
           }
-          var padX = Math.max(6, Math.round((gx1 - gx0) * 0.5));
-          x0 = band.x0 + Math.max(0, gx0 - padX);
-          x1 = band.x0 + Math.min(raw.width, gx1 + padX);
+          var padX = Math.max(8, Math.round((gx1 - gx0) * 0.8));
+          x0 = Math.max(0, gx0 - padX);
+          x1 = Math.min(W, gx1 + padX);
         }
 
-        var cell = cropBox(canvas, x0, ty0, x1, ty1, SCALE);
-        return ocr.detect(cell).then(function (res) {
-          var v = decodeQty(res.texts, glyphs, 1);
-          if (v == null) v = decodeQty(res.texts, glyphStats(cell), SCALE);
-          if (v != null && v > 0 && v < 10000) {
+        /* 先按字形直接认：数字的笔画形状很固定，这条路又快又稳，
+           认不出来再请 det 出马（放大、换尺度多试两遍） */
+        var byShape = readDigits(glyphs);
+        if (global.OCR_DEBUG) {
+          (global.__OCR_SHAPE = global.__OCR_SHAPE || []).push({
+            row: rows.indexOf(r) + 1, n: glyphs.length,
+            shape: byShape ? byShape.value + '@' + byShape.score.toFixed(2) : null,
+            boxes: glyphs.map(function (g) { return g.w + 'x' + g.h + 'h' + g.holes; })
+          });
+        }
+        if (byShape != null) {
+          r.qty = byShape.value;
+          /* 字形分数不高就标黄，让人核一下这一格；颜色名没认出来也算没定稿 */
+          r.unresolved = r.color === '未识别' || byShape.score < 0.58;
+          return;
+        }
+
+        function read(s) {
+          var cell = cropBox(canvas, x0, y0, x1, y1, s);
+          return ocr.detect(cell).then(function (res) {
+            var v = decodeQty(res.texts, glyphs, 1);
+            if (v == null) v = decodeQty(res.texts, glyphStats(cell), s);
+            return (v != null && v > 0 && v < 10000) ? v : null;
+          }).catch(function () { return null; });
+        }
+
+        return read(scale).then(function (v) {
+          if (v != null) return v;
+          /* 一档不行再放大一档；有的格子只有某个尺度下 det 才认得出 */
+          return read(Math.min(12, scale + 3));
+        }).then(function (v) {
+          if (v != null) {
             r.qty = v;
             r.unresolved = r.color === '未识别';
+          } else {
+            /* 读不出来就别留着可能是错的旧值：清零并标黄，让人一眼看到要核哪一行 */
+            r.qty = 0;
+            r.unresolved = true;
           }
-        }).catch(function () { /* 这一格读不出来就留原值，让人在明细里改 */ });
+        });
       });
     });
 
@@ -750,6 +892,40 @@
       }
       return rows;
     });
+  }
+
+  /* 送货单底部写着「数量：47扎」，那是官方合计。
+     逐行加起来对不上时，把差额记到最可疑的一行（没读出来的、数量最小的），
+     并把这一行标成待确认——总额先对，人再核那一行就行 */
+  function reconcileDeclared(rows, declared) {
+    if (!declared || !rows.length) return null;
+    var sum = 0;
+    rows.forEach(function (r) { sum += (Number(r.qty) || 0); });
+    var delta = declared - sum;
+    if (!delta) return null;
+    /* 差得太多说明是漏行或整列读错，不硬凑，只提示 */
+    if (Math.abs(delta) > Math.max(3, Math.round(declared * 0.4))) return null;
+
+    var pick = -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].unresolved) { pick = i; break; }
+    }
+    if (pick < 0) {
+      var min = Infinity;
+      rows.forEach(function (r, i) {
+        var q = Number(r.qty) || 0;
+        if (q < min) { min = q; pick = i; }
+      });
+    }
+    if (pick < 0) return null;
+
+    var next = (Number(rows[pick].qty) || 0) + delta;
+    if (next < 0 || next > 9999) return null;
+
+    rows[pick].qty = next;
+    rows[pick].unresolved = true;
+    rows[pick].reconciled = delta;
+    return { delta: delta, row: pick + 1, before: sum, after: declared };
   }
 
   function recognizeDelivery(file, onProgress, onStatus) {
@@ -787,8 +963,10 @@
         });
       });
     }).then(function (rows) {
+      /* 逐行数量读完后，用单据底部的官方合计校一遍，差几扎就补到最可疑的那一行 */
+      if (rows && rows.length) rows.reconciled = reconcileDeclared(rows, rows.declared);
       step(1);
-      return { rows: rows, declared: rows.declared || null };
+      return { rows: rows, declared: (rows && rows.declared) || null, reconciled: (rows && rows.reconciled) || null };
     });
   }
 
