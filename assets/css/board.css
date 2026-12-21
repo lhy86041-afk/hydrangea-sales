@@ -981,6 +981,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .fam-empty { margin: 10px 0 4px; font-size: 12.5px; }
 
 .fam-table { width: 100%; border-collapse: collapse; }
+/* 总览里不要斑马纹：深浅相间的条纹叠上展开行，一屏四种底色最容易看花 */
+.fam-table tbody tr:nth-child(even) { background: transparent; }
 .fam-table th, .fam-table td {
   padding: 10px 8px;
   font-size: 13.5px;
@@ -1042,17 +1044,50 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .fam-row .caret--none { opacity: 0; }
 .fam-row.is-open .caret { transform: rotate(90deg); color: var(--ink); }
 
-/* 展开后的具体颜色 */
+/* 展开了哪一行要一眼看得出来：整行压一层极浅的底，左侧打一条色条 */
+.fam-row.is-open th,
+.fam-row.is-open td { background: var(--fam-hl); }
+.fam-row.is-open th {
+  box-shadow: inset 3px 0 0 var(--fam-color, var(--accent));
+  font-weight: 700;
+}
+.fam-row--blue { --fam-color: var(--blue); }
+.fam-row--pink { --fam-color: var(--rose); }
+.fam-row--mixed { --fam-color: var(--violet); }
+.fam-row--white { --fam-color: var(--ink-dim); }
+html[data-theme="dark"] .fam-card { --fam-hl: rgba(255, 255, 255, 0.055); }
+html[data-theme="light"] .fam-card { --fam-hl: rgba(0, 0, 0, 0.028); }
+
+/* 展开后的具体颜色：不再整行铺底色，靠缩进 + 一条竖线挂在父行下面 */
 .fam-sub[hidden] { display: none; }
+.fam-sub th, .fam-sub td { border-top: 0 !important; }
 .fam-sub th {
-  padding-left: 26px !important;
-  font-weight: 500 !important;
+  padding-left: 30px !important;
+  font-weight: 400 !important;
   font-size: 12.5px;
   color: var(--ink-dim);
 }
-.fam-sub td { font-size: 12.5px; color: var(--ink-dim); background: var(--fill); }
-.fam-sub th { background: var(--fill); }
-.fam-sub .fam-table__sum { color: var(--ink); font-weight: 600; }
+.fam-sub th::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 2px;
+  height: 15px;
+  margin-top: -7px;
+  border-radius: 1px;
+  background: var(--fam-color, var(--line));
+  opacity: 0.45;
+}
+.fam-sub th { position: relative; }
+.fam-sub td { font-size: 12.5px; color: var(--ink-faint); }
+.fam-sub .fam-table__sum { color: var(--ink-dim); font-weight: 600; }
+/* 一组颜色看完，往下一个色系之间留一道线，不让四组糊成一片 */
+.fam-sub--last th, .fam-sub--last td {
+  border-bottom: 1px solid var(--line) !important;
+  padding-bottom: 11px;
+}
+.fam-sub--last + .fam-row th, .fam-sub--last + .fam-row td { padding-top: 12px; }
 
 .fam-table tfoot th {
   padding-top: 11px;
@@ -1064,11 +1099,14 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 }
 .fam-table tfoot td {
   padding-top: 11px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--line-2);
   font-size: 14px;
   font-weight: 700;
   color: var(--ink);
+  background: transparent;
 }
+/* 合计只在最右那一格点一下颜色，不铺整条色块 */
+.fam-table tfoot td:last-child { color: var(--accent); }
 
 /* ---------- 横屏：把内容横向铺开，原图与明细并排 ---------- */
 @media (orientation: landscape) and (max-height: 620px) {

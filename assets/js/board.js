@@ -456,9 +456,10 @@
         '<td class="fam-table__sum' + (rowTotal ? '' : ' zero') + '">' + fmt(rowTotal) + '</td>' +
       '</tr>';
 
-      mains.forEach(function (m) {
+      mains.forEach(function (m, mi) {
         var isGroup = m.colors.length > 1;
         html += '<tr class="fam-sub fam-sub--' + row.key + (isGroup ? ' fam-sub--group' : '') +
+            (mi === mains.length - 1 ? ' fam-sub--last' : '') +
             '" data-fam="' + row.key + '"' + (open ? '' : ' hidden') + '>' +
           '<th scope="row">' + esc(m.label) +
             (isGroup ? '<span class="fam-sub__of">含' + m.colors.length + '色</span>' : '') +
@@ -1302,11 +1303,11 @@
       btn.disabled = false;
       btn.textContent = '重新识别';
 
-      /* 识别完直接把「明细 + 原图对照」顶到眼前，一屏内就能开始核对 */
-      var card = $('#detailCard');
+      /* 识别完停在总览上：先看各色系有多少扎，想核对细节再往下滚到明细 */
+      var card = $('#kpis');
       if (card && !$('#report').hidden) {
         setTimeout(function () {
-          card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         }, 260);
       }
 

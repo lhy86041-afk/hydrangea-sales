@@ -405,26 +405,34 @@
     var left = boxes(leftTexts, 0);
     var mid = boxes(midTexts, W * 0.54);
 
-    /* 左列只留「绣球-xx色」这种花材行，表头、状态栏、底部导航一律不要 */
+    /* 左列只留「绣球-xx色」这种花材行，表头、状态栏、底部导航一律不要。
+       折行后只剩一个颜色字（「海蓝 / 紫」的第二行）也要留着，等下面拼回去 */
     var raw = left.filter(function (b) {
       if (HEADER_RE.test(b.text)) return false;
       var clean = stripNum(b.text);
-      return /绣球/.test(clean) || /色$/.test(clean);
+      return /绣球/.test(clean) || /色$/.test(clean) || /^[色紫粉蓝白红绿黄]$/.test(clean);
     }).map(function (b) {
       return { text: stripNum(b.text), y: b.y, h: b.h };
     }).sort(function (a, b) { return a.y - b.y; });
 
-    /* 花材折成「绣球-海粉」+「色」两行时合并成一条 */
+    /* 花材折成「绣球-海粉」+「色」两行时合并成一条。
+       注意「海蓝 / 紫」这种折行第二段只有「紫」没有「色」，
+       只要拼起来能落进词库就照合，否则会读成上一条的「海蓝」 */
+    var TAIL_CH = /^[色紫粉蓝白红绿黄]$/;
     var labels = [];
     raw.forEach(function (b) {
       var prev = labels[labels.length - 1];
-      if (prev && !/色$/.test(prev.text) && prev.text.length + b.text.length <= 8 &&
-          b.y - prev.y < Math.max(prev.h, b.h) * 1.9 && /色$/.test(b.text)) {
-        prev.text += b.text;
-        prev.h = Math.max(prev.h, b.h);
-      } else {
-        labels.push({ text: b.text, y: b.y, h: b.h });
+      if (prev && b.y - prev.y < Math.max(prev.h, b.h) * 1.9 && prev.text.length + b.text.length <= 9) {
+        var merged = prev.text + b.text;
+        var tailOk = /色$/.test(prev.text) ? false : (TAIL_CH.test(b.text) || /色$/.test(b.text));
+        if (!/色$/.test(prev.text) && tailOk &&
+            (global.SaleParse.matchColor(merged).color || global.SaleParse.matchColor(merged + '色').color)) {
+          prev.text = merged;
+          prev.h = Math.max(prev.h, b.h);
+          return;
+        }
       }
+      labels.push({ text: b.text, y: b.y, h: b.h });
     });
 
     /* 只检出一个「色」字的孤儿块，贴回上一行的色名 */
@@ -581,56 +589,167 @@
     return { data: data, width: out.width, height: out.height };
   }
 
-  /* 数量列没读出来的行：只裁「数量」那一条窄带放大重读。
-     不把等级、长度一起裁进来，避免把 50cm / 60cm 的 50、60 读成数量 */
-  function fillDeliveryQtys(ocr, canvas, rows) {
-    var todo = rows.filter(function (r) { return !r.qty; });
-    if (!todo.length) return Promise.resolve(rows);
-    var W = canvas.width, H = canvas.height;
-    var band = rows.qtyBand || { x0: Math.round(W * 0.8), x1: W };
-
-    /* 裁出来的一格里可能有多个数字块：取离数量列中心最近的那个 */
-    function pickQty(texts, cx) {
-      var best = null, bd = Infinity;
-      (texts || []).forEach(function (t) {
-        var s = String(t.text || '').replace(/[^\d]/g, '');
-        if (!s) return;
-        var v = parseInt(s, 10);
-        if (!(v > 0 && v < 10000)) return;
-        var box = t.box || [];
-        var xs = box.map(function (p) { return p[0]; });
-        var xc = xs.length ? (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2 : cx;
-        var d = Math.abs(xc - cx);
-        if (d < bd) { bd = d; best = v; }
-      });
-      return best;
+  /* ---------------- 数量格的二次识别 ----------------
+     送货单的数量是浅灰衬线数字，「1」很窄、「8」笔画细，det 常把一格读成两位
+     （1→11、2→24、8→00）。所以每一格除了识别文字，还要数一遍字形：
+     几个连通块就是几位数，再按宽度和「洞」的个数把单字格的数字定下来 */
+  function glyphStats(cell) {
+    var w = cell.width, h = cell.height, d = cell.data;
+    var dark = new Uint8Array(w * h);
+    for (var i = 0; i < w * h; i++) {
+      var v = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+      dark[i] = v < 205 ? 1 : 0;
+    }
+    var seen = new Uint8Array(w * h), comps = [];
+    for (var y0 = 0; y0 < h; y0++) {
+      for (var x0 = 0; x0 < w; x0++) {
+        var s0 = y0 * w + x0;
+        if (!dark[s0] || seen[s0]) continue;
+        var stack = [s0], pix = [];
+        seen[s0] = 1;
+        while (stack.length) {
+          var q = stack.pop(); pix.push(q);
+          var qx = q % w, qy = (q / w) | 0;
+          for (var dy = -1; dy <= 1; dy++) {
+            for (var dx = -1; dx <= 1; dx++) {
+              var nx = qx + dx, ny = qy + dy;
+              if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+              var ni = ny * w + nx;
+              if (dark[ni] && !seen[ni]) { seen[ni] = 1; stack.push(ni); }
+            }
+          }
+        }
+        if (pix.length >= 12) comps.push(pix);
+      }
     }
 
+    return comps.map(function (pix) {
+      var x1 = 1e9, x2 = -1, y1 = 1e9, y2 = -1;
+      pix.forEach(function (q) {
+        var x = q % w, y = (q / w) | 0;
+        if (x < x1) x1 = x; if (x > x2) x2 = x;
+        if (y < y1) y1 = y; if (y > y2) y2 = y;
+      });
+      var bw = x2 - x1 + 1, bh = y2 - y1 + 1;
+      var mask = new Uint8Array(bw * bh);
+      for (var yy = 0; yy < bh; yy++) {
+        for (var xx = 0; xx < bw; xx++) mask[yy * bw + xx] = dark[(y1 + yy) * w + (x1 + xx)] ? 1 : 0;
+      }
+      /* 洞：从外框往里的白区漫水，没漫到边界的白块就是闭合的洞（8 有两个） */
+      var done = new Uint8Array(bw * bh), holes = 0;
+      for (var by = 0; by < bh; by++) {
+        for (var bx = 0; bx < bw; bx++) {
+          var ii = by * bw + bx;
+          if (mask[ii] || done[ii]) continue;
+          var st = [ii], cnt = 0, edge = false;
+          done[ii] = 1;
+          while (st.length) {
+            var p = st.pop(); cnt++;
+            var px = p % bw, py = (p / bw) | 0;
+            if (px === 0 || py === 0 || px === bw - 1 || py === bh - 1) edge = true;
+            for (var ey = -1; ey <= 1; ey++) {
+              for (var ex = -1; ex <= 1; ex++) {
+                var nxx = px + ex, nyy = py + ey;
+                if (nxx < 0 || nyy < 0 || nxx >= bw || nyy >= bh) continue;
+                var nii = nyy * bw + nxx;
+                if (!mask[nii] && !done[nii]) { done[nii] = 1; st.push(nii); }
+              }
+            }
+          }
+          if (!edge && cnt > 8) holes++;
+        }
+      }
+      return { x: x1, w: bw, h: bh, holes: holes };
+    }).sort(function (a, b) { return a.x - b.x; });
+  }
+
+  /* 把「识别到的数字串」按字形校正成真正的数量 */
+  function decodeQty(texts, glyphs, scale) {
+    var digits = (texts || []).map(function (t) {
+      return String(t.text || '').replace(/[^\d]/g, '');
+    }).join('');
+    if (digits.length > 4) digits = digits.slice(0, 4);
+
+    if (!glyphs.length) return digits ? parseInt(digits, 10) : null;
+
+    if (glyphs.length === 1) {
+      var g = glyphs[0];
+      /* 只有一位：细长的一根就是 1；两个洞的是 8；其余按洞数挑识别结果里对得上的数字 */
+      if (g.w <= 11 * scale) return 1;
+      if (g.holes >= 2) return 8;
+      var pool = g.holes >= 1 ? '0469' : '2357';
+      for (var i = 0; i < digits.length; i++) {
+        if (pool.indexOf(digits.charAt(i)) >= 0) return parseInt(digits.charAt(i), 10);
+      }
+      return digits.length === 1 ? parseInt(digits, 10) : null;
+    }
+
+    /* 多位：识别出的位数比字形多，说明多读了，按字形位数截断 */
+    if (digits && digits.length > glyphs.length) digits = digits.slice(0, glyphs.length);
+    return digits ? parseInt(digits, 10) : null;
+  }
+
+  /* 每一行重读一遍数量格。数字在浅灰底上又小又淡，整格丢给 det 常常一个都认不到，
+     所以先按墨迹找到数字的位置，再贴着它裁一小块放大识别；位数和字形由 glyphStats 校正，
+     避免 1→11、8→00、2→24 这类误读 */
+  function fillDeliveryQtys(ocr, canvas, rows) {
+    if (!rows.length) return Promise.resolve(rows);
+    var W = canvas.width, H = canvas.height;
+    var band = rows.qtyBand || { x0: Math.round(W * 0.84), x1: W };
+
+    var ys = rows.map(function (r) { return r.pos * H; }).sort(function (a, b) { return a - b; });
+    var gaps = [];
+    for (var i = 1; i < ys.length; i++) gaps.push(ys[i] - ys[i - 1]);
+    gaps.sort(function (a, b) { return a - b; });
+    var rowH = gaps.length ? gaps[Math.floor(gaps.length / 2)] : H / Math.max(1, rows.length);
+    rowH = Math.max(26, Math.min(rowH, (H / Math.max(1, rows.length)) * 1.6));
+
+    var SCALE = 6;
     var seq = Promise.resolve();
-    todo.forEach(function (r) {
+    rows.forEach(function (r) {
       seq = seq.then(function () {
         var cy = r.pos * H;
-        var half = Math.max(26, r.h * H * 1.2);
+        var half = rowH * 0.45;
+        var y0 = cy - half;
 
-        function pass(x0, x1, scale) {
-          return ocr.detect(cropBox(canvas, x0, cy - half, x1, cy + half, scale)).then(function (res) {
-            return pickQty(res.texts, (x0 + x1) / 2);
-          });
+        /* 整格按原尺寸看一遍字形，拿到每个数字的位置 */
+        var raw = cropBox(canvas, band.x0, y0, band.x1, cy + half, 1);
+        var glyphs = glyphStats(raw);
+
+        /* 贴着墨迹裁一小块（左右各留一点白边）再放大，det 才认得出这种淡灰小字 */
+        var x0 = band.x0, x1 = band.x1, ty0 = y0, ty1 = cy + half;
+        if (glyphs.length) {
+          var gx0 = 1e9, gx1 = -1;
+          for (var k = 0; k < glyphs.length; k++) {
+            var g = glyphs[k];
+            if (g.x < gx0) gx0 = g.x;
+            if (g.x + g.w > gx1) gx1 = g.x + g.w;
+          }
+          var padX = Math.max(6, Math.round((gx1 - gx0) * 0.5));
+          x0 = band.x0 + Math.max(0, gx0 - padX);
+          x1 = band.x0 + Math.min(raw.width, gx1 + padX);
         }
 
-        return pass(band.x0, band.x1, 5).then(function (v) {
-          if (v != null) return v;
-          /* 数量列没对准：往外扩一点再读，仍然只读最右侧那一段 */
-          return pass(Math.max(0, band.x0 - W * 0.05), W, 4);
-        }).then(function (v) {
-          if (v != null) {
+        var cell = cropBox(canvas, x0, ty0, x1, ty1, SCALE);
+        return ocr.detect(cell).then(function (res) {
+          var v = decodeQty(res.texts, glyphs, 1);
+          if (v == null) v = decodeQty(res.texts, glyphStats(cell), SCALE);
+          if (v != null && v > 0 && v < 10000) {
             r.qty = v;
             r.unresolved = r.color === '未识别';
           }
-        }).catch(function () { /* 读不到就留给人改 */ });
+        }).catch(function () { /* 这一格读不出来就留原值，让人在明细里改 */ });
       });
     });
-    return seq.then(function () { return rows; });
+
+    return seq.then(function () {
+      if (global.OCR_DEBUG) {
+        global.__OCR_QTY = rows.map(function (r, i) {
+          return { row: i + 1, qty: r.qty };
+        });
+      }
+      return rows;
+    });
   }
 
   function recognizeDelivery(file, onProgress, onStatus) {
