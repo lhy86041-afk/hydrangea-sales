@@ -5,7 +5,7 @@
    - 静态资源：先用缓存同时悄悄更新（stale-while-revalidate）
    - 识别引擎（assets/vendor/）不拦，OCR 自己用 Cache Storage 管
    ============================================================ */
-var VERSION = 'hs-shell-v6';
+var VERSION = 'hs-shell-v7';
 
 var PRECACHE = [
   './',
@@ -71,6 +71,25 @@ self.addEventListener('fetch', function (e) {
         return caches.match(req).then(function (hit) {
           return hit || caches.match('./index.html');
         });
+      })
+    );
+    return;
+  }
+
+  /* JS / CSS / manifest 是关键代码：在线时先拉网络最新，避免改版后还在用旧缓存；
+     断网才回退缓存。图片、封面等大文件保持「先用缓存、后台悄悄更新」，省流量 */
+  var isCode = /\.(js|css|json)$/.test(url.pathname);
+
+  if (isCode) {
+    e.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(VERSION).then(function (c) { c.put(req, copy); }).catch(function () { /* 忽略 */ });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(req);
       })
     );
     return;
