@@ -939,7 +939,10 @@
 
         /* 花材列很窄（折两行），等级和数量在最右两列；
            只裁这两条竖带分别识别，中间的单价/成熟度/长度不进来干扰 */
-        var leftImg = cropRegion(canvas, 0, W * 0.24);
+        /* 花材列：新版式花材从约 18% 排到 33%（「绣球-浅蓝色」折两行），
+           只裁到 24% 会把颜色字切掉、只剩「绣球」；给到 0.34 完整包住花材，
+           成熟度列在 36% 之后，不会进来干扰 */
+        var leftImg = cropRegion(canvas, 0, W * 0.34);
         var midImg = cropRegion(canvas, W * 0.54, W);
 
         step(0.3);
@@ -970,10 +973,11 @@
     });
   }
 
-  /* 送货单底部的「数量：50扎（包含昨日截单后的订单数据）」 */
+  /* 送货单底部合计：旧版「数量：50扎（包含昨日截单后的订单数据）」，
+     新版式「总数 100 已选中 0」，两种文案都认 */
   function declaredTotal(texts) {
     var joined = (texts || []).map(function (t) { return String(t.text || '').replace(/\s+/g, ''); }).join(' ');
-    var m = joined.match(/数量[：:]\s*(\d{1,5})\s*扎/);
+    var m = joined.match(/数量[：:]\s*(\d{1,5})\s*扎/) || joined.match(/总数\s*(\d{1,5})/);
     return m ? parseInt(m[1], 10) : null;
   }
 

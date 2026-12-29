@@ -36,8 +36,19 @@
     '随机色花': '随机色'
   };
 
+  /* 花材块偶尔会并入同一行的日期、成熟度、长度区间，先把这些列噪声剥掉，
+     剩下的色名再去吸附词库；正常花材文本里不含这些片段，不会误伤 */
+  function stripColumnNoise(s) {
+    return String(s)
+      .replace(/\d{2,3}\s*[-–~]\s*\d{2,3}\s*cm/gi, '')   // 长度区间 50-60cm
+      .replace(/\d{1,4}\s*[-/年.]\s*\d{1,2}([-/月.]\s*\d{1,2})?/g, '') // 送货日期 12-29
+      .replace(/cm/gi, '')                                 // 残留单位
+      .replace(/(中熟|偏熟|全熟|半熟|生熟|偏生|中生)/g, '') // 成熟度
+      .replace(/\d+/g, '');                                // 残留数字
+  }
+
   function canonicalColor(raw) {
-    var s = String(raw == null ? '' : raw)
+    var s = stripColumnNoise(String(raw == null ? '' : raw))
       .replace(/绣球/g, '')
       .replace(/[·•・.。,，、:：_\-—+\s|｜()（）]/g, '')
       .replace(/[级級汲极]/g, '');
